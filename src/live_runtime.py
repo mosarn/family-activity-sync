@@ -45,7 +45,9 @@ class Services:
 def load_private_services(config_root: Path, installation, sv, sp) -> Services:
     """Reuse staged Google loaders; never fall back to production credentials."""
     config_root = Path(config_root)
-    gmail, calendar = load_services(config_root / installation.credentials['google_reader_token'])
+    gmail, calendar = load_services(
+        config_root / installation.credentials['google_reader_token'],
+        calendar_only=(installation.mode == 'read_only' and not installation.provider_inspection))
     writers = load_writer_services(installation, config_root) if any(
         installation.writes[k] for k in ('gmail_send', 'calendar_write')) else {}
     provider_for = (provider_for_installation(installation, config_root, sv, sp)
@@ -112,7 +114,10 @@ def run_live_tick(config_root: Path, journal_root: Path, now: datetime,
         raise Hold('LIVE_MODE_OR_CLOCK_INVALID')
     production_owned = load_production_owned(
         config_root / 'production-owned-readonly.json', family)
-    if services.gmail_reader is services.gmail_sender or services.calendar_reader is services.calendar_writer:
+    if ((services.gmail_reader is not None
+         and services.gmail_reader is services.gmail_sender)
+            or (services.calendar_reader is not None
+                and services.calendar_reader is services.calendar_writer)):
         raise Hold('LIVE_CLIENT_SEPARATION_REQUIRED')
     schedule_root = _private_subdir(journal_root, 'schedule')
     family_root = _private_subdir(journal_root, 'family_intents')

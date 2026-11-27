@@ -130,17 +130,49 @@ class LiveRuntimeTests(unittest.TestCase):
         self._config(provider_inspection=False)
         installation, _, sv, sp, _ = load_family_bundle(self.config)
         from live_runtime import load_private_services
-        gmail, calendar = object(), CalendarReader()
-        with patch('live_runtime.load_services', return_value=(gmail, calendar)) as reader, \
+        calendar = CalendarReader()
+        with patch('live_runtime.load_services', return_value=(None, calendar)) as reader, \
              patch('live_runtime.provider_for_installation', side_effect=AssertionError('provider factory')), \
              patch('live_runtime.load_writer_services', side_effect=AssertionError('writer loaded')):
             services = load_private_services(self.config, installation, sv, sp)
-        reader.assert_called_once_with(self.config / installation.credentials['google_reader_token'])
-        self.assertIs(services.gmail_reader, gmail)
+        reader.assert_called_once_with(
+            self.config / installation.credentials['google_reader_token'],
+            calendar_only=True)
+        self.assertIsNone(services.gmail_reader)
         self.assertIs(services.calendar_reader, calendar)
         self.assertIsNone(services.provider_for)
         self.assertIsNone(services.gmail_sender)
         self.assertIsNone(services.calendar_writer)
+
+    def test_provider_mode_keeps_two_scope_loader_path(self):
+        self._config(provider_inspection=True)
+        installation, _, sv, sp, _ = load_family_bundle(self.config)
+        from live_runtime import load_private_services
+        gmail, calendar, provider = object(), CalendarReader(), object()
+        with patch('live_runtime.load_services', return_value=(gmail, calendar)) as reader, \
+             patch('live_runtime.provider_for_installation', return_value=provider), \
+             patch('live_runtime.load_writer_services', side_effect=AssertionError('writer loaded')):
+            services = load_private_services(self.config, installation, sv, sp)
+        reader.assert_called_once_with(
+            self.config / installation.credentials['google_reader_token'],
+            calendar_only=False)
+        self.assertIs(services.gmail_reader, gmail)
+        self.assertIs(services.calendar_reader, calendar)
+        self.assertIs(services.provider_for, provider)
+        self.assertIsNone(services.gmail_sender)
+        self.assertIsNone(services.calendar_writer)
+
+    def test_present_reader_writer_client_alias_still_holds(self):
+        self._config(provider_inspection=False)
+        now = datetime.fromisoformat('2030-11-20T06:00:00+01:00')
+        shared_gmail, shared_calendar = object(), CalendarReader()
+        for services in (
+                Services(shared_gmail, CalendarReader(), None,
+                         gmail_sender=shared_gmail),
+                Services(None, shared_calendar, None,
+                         calendar_writer=shared_calendar)):
+            with self.assertRaisesRegex(Hold, 'LIVE_CLIENT_SEPARATION_REQUIRED'):
+                run_live_tick(self.config, self.journal, now, services)
 
     def test_google_only_minimal_config_ignores_provider_files(self):
         self._config(provider_inspection=False)
@@ -205,7 +237,7 @@ class LiveRuntimeTests(unittest.TestCase):
                         'start':{'dateTime':'2030-11-23T17:00:00+01:00'},
                         'end':{'dateTime':'2030-11-23T18:00:00+01:00'},
                         'location':''} for event_id, uid, title in rows)
-        services = Services(object(), CalendarReader(), None)
+        services = Services(None, CalendarReader(), None)
         now = datetime.fromisoformat('2030-11-20T06:20:00+01:00')
         with patch('v01_integration.read_gmail', return_value=()), \
              patch('v01_integration.read_calendars', return_value=events):

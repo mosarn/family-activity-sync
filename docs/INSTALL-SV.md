@@ -1,3 +1,17 @@
+## Read-only 1.1: local Family overview
+
+For a calendar-only family, use `mode=read_only`,
+`provider_inspection=false` and all write flags `false`. The Google reader
+then requires only the Calendar read scope and creates no Gmail client.
+Follow the [isolated profile guide](../host-install/v1-readonly-003-README.md)
+to configure children, Google sources and a separate Family target; validate
+the configuration, run a single read-only review, then open the private local
+`journal/overview.html`. It separates existing activities, unexecuted
+calendar proposals and HOLD rows needing manual review. An incomplete source
+or destination is HOLD, never an empty calendar. No proposed action is
+performed. A real new-family OAuth acceptance and unattended scheduler run
+are not yet verified.
+
 # Installation av read_only-beta
 
 Detta paket är en teknisk kandidat för en egen, privat installation. Den

@@ -11,7 +11,8 @@ import pytest
 
 from family_rsvp import Hold
 from family_calendar import activity_from_event, load_config as load_family_config
-from google_readonly import SCOPES, load_config, load_services, read_calendars, start_check
+from google_readonly import (CALENDAR_ONLY_SCOPES, SCOPES, load_config,
+                             load_services, read_calendars, start_check)
 from v01_integration import collect_sources
 
 
@@ -203,12 +204,29 @@ def test_collect_sources_accepts_omitted_optional_calendar_fields(tmp_path):
              "description": "Original source details"}
     calendar = PagedCalendar([{"items": [event]}])
     invitations, activities = collect_sources(
-        Gmail(), calendar, google, family, None, None,
+        None, calendar, google, family, None, None,
         now=datetime(2030, 11, 20, tzinfo=timezone.utc),
         authenticated_message=lambda *args: False, provider_inspection=False)
     assert invitations == () and len(activities) == 1
     assert activities[0].child_id == family.sources[0].child_id
     assert activities[0].original_description == "Original source details"
+
+
+def test_calendar_only_incomplete_source_holds_without_gmail(tmp_path):
+    google, _ = _config(tmp_path)
+    family = load_family_config(Path(__file__).parents[1] /
+                                "config/examples/family.example.json")
+    google = replace(google, sources=(),
+                     calendars=((family.sources[0].calendar_id, "ical_subscription"),))
+    calendar = PagedCalendar([
+        {"items": [_event("source-1")], "nextPageToken": "again"},
+        {"items": [], "nextPageToken": "again"},
+    ])
+    with pytest.raises(Hold, match="^CALENDAR_READ_INCOMPLETE$"):
+        collect_sources(None, calendar, google, family, None, None,
+                        now=datetime(2030, 11, 20, tzinfo=timezone.utc),
+                        authenticated_message=lambda *args: False,
+                        provider_inspection=False)
 
 
 def _config(tmp_path):
@@ -286,3 +304,66 @@ def test_private_config_and_exact_scope_loader_never_writes_token(tmp_path):
     token.chmod(0o644)
     with pytest.raises(Exception):
         load_services(token, credential_type=Credentials, request_type=object, builder=builder)
+
+
+def test_calendar_only_loader_uses_exact_scope_and_never_builds_gmail(tmp_path):
+    _, root = _config(tmp_path)
+    token = root / "token.json"
+    token.write_text('{"synthetic":"placeholder"}')
+    token.chmod(0o600)
+    before = token.read_bytes()
+    requested = []
+    built = []
+
+    class Credentials:
+        granted_scopes = CALENDAR_ONLY_SCOPES
+        expired = False
+        refresh_token = None
+        valid = True
+
+        @staticmethod
+        def from_authorized_user_file(path, scopes):
+            assert path == str(token)
+            requested.append(tuple(scopes))
+            return Credentials()
+
+    def builder(name, version, *, credentials, cache_discovery):
+        built.append((name, version))
+        assert cache_discovery is False
+        return "calendar-client"
+
+    gmail, calendar = load_services(token, calendar_only=True,
+                                    credential_type=Credentials,
+                                    request_type=object, builder=builder)
+    assert gmail is None and calendar == "calendar-client"
+    assert requested == [CALENDAR_ONLY_SCOPES]
+    assert built == [("calendar", "v3")]
+    assert token.read_bytes() == before
+
+    with pytest.raises(Hold, match="^GOOGLE_READER_SCOPE_INVALID$"):
+        load_services(token, credential_type=Credentials,
+                      request_type=object, builder=builder)
+    assert built == [("calendar", "v3")]
+    assert token.read_bytes() == before
+
+
+def test_calendar_only_loader_rejects_extra_gmail_scope(tmp_path):
+    _, root = _config(tmp_path)
+    token = root / "token.json"
+    token.write_text('{"synthetic":"placeholder"}')
+    token.chmod(0o600)
+
+    class Credentials:
+        granted_scopes = SCOPES
+        expired = False
+        refresh_token = None
+        valid = True
+
+        @staticmethod
+        def from_authorized_user_file(path, scopes):
+            assert tuple(scopes) == CALENDAR_ONLY_SCOPES
+            return Credentials()
+
+    with pytest.raises(Hold, match="^GOOGLE_READER_SCOPE_INVALID$"):
+        load_services(token, calendar_only=True, credential_type=Credentials,
+                      request_type=object, builder=lambda *args, **kwargs: None)

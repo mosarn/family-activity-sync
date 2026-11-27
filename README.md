@@ -1,4 +1,4 @@
-# Family Activity Sync — read_only beta candidate
+# Family Activity Sync — read_only 1.1 candidate
 
 This candidate reads configured Google Calendar and direct HTTPS iCal/ICS
 sources and plans Family Calendar changes without making them. A private
@@ -25,3 +25,10 @@ are installed separately and are not bundled here. Isolated dependency
 installation, synthetic startup and the local Git history have been
 verified. Onboarding with another family's real Google accounts remains
 unverified. No Docker image is distributed with this package.
+
+Calendar-only Family review can use a token with only Calendar read scope when
+provider inspection is disabled. A local private HTML overview separates
+existing activities, unexecuted proposals and HOLD rows. See the
+[1.1 setup guide](host-install/v1-readonly-003-README.md). New-family OAuth
+and unattended scheduler operation remain unverified. This 1.1 candidate
+has not been published.

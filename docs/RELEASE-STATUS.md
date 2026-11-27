@@ -1,3 +1,13 @@
+# Read-only 1.1 candidate status
+
+The published 046 beta remains unchanged. This separate 1.1 candidate adds
+Calendar-only scope, an isolated one-shot review entry and a private static
+Family overview. The 1.1 code has only synthetic, networkless verification.
+A prior real Family read used a different private family profile; it does not
+prove new-family OAuth or unattended scheduler operation. Calendar writes,
+provider Save and Digest dispatch remain disabled. CREATE/UPDATE/CANCEL are
+proposals, not approvals.
+
 # Read_only beta — verifierad nivå och begränsningar
 
 Ett privat engångsprov för en familj gav kompletta Google-, direkt-iCal-

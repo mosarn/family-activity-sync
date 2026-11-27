@@ -22,6 +22,7 @@ SCOPES = (
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/calendar.events.readonly",
 )
+CALENDAR_ONLY_SCOPES = (SCOPES[1],)
 
 
 @dataclass(frozen=True, repr=False)
@@ -97,14 +98,16 @@ def load_config(path: Path) -> Config:
         raise Hold("GOOGLE_CONFIG_INVALID") from None
 
 
-def _exact_scopes(credentials) -> bool:
+def _exact_scopes(credentials, expected=SCOPES) -> bool:
     scopes = getattr(credentials, "granted_scopes", None) or getattr(credentials, "scopes", None)
-    return scopes is not None and set(scopes) == set(SCOPES)
+    return scopes is not None and set(scopes) == set(expected)
 
 
-def load_services(token_path: Path, *, credential_type=None, request_type=None, builder=None):
+def load_services(token_path: Path, *, calendar_only=False,
+                  credential_type=None, request_type=None, builder=None):
     """Reuse production's Credentials/Request/build pattern; refresh in memory."""
     _private_file(token_path)
+    expected = CALENDAR_ONLY_SCOPES if calendar_only else SCOPES
     try:
         if credential_type is None:
             from google.oauth2.credentials import Credentials as credential_type
@@ -112,14 +115,15 @@ def load_services(token_path: Path, *, credential_type=None, request_type=None, 
             from google.auth.transport.requests import Request as request_type
         if builder is None:
             from googleapiclient.discovery import build as builder
-        credentials = credential_type.from_authorized_user_file(str(token_path), SCOPES)
-        if not _exact_scopes(credentials):
+        credentials = credential_type.from_authorized_user_file(str(token_path), expected)
+        if not _exact_scopes(credentials, expected):
             raise Hold("GOOGLE_READER_SCOPE_INVALID")
         if credentials.expired and credentials.refresh_token:
             credentials.refresh(request_type())
-        if not credentials.valid or not _exact_scopes(credentials):
+        if not credentials.valid or not _exact_scopes(credentials, expected):
             raise Hold("GOOGLE_READER_UNAVAILABLE")
-        gmail = builder("gmail", "v1", credentials=credentials, cache_discovery=False)
+        gmail = None if calendar_only else builder("gmail", "v1", credentials=credentials,
+                                                   cache_discovery=False)
         calendar = builder("calendar", "v3", credentials=credentials, cache_discovery=False)
         return gmail, calendar
     except Hold:

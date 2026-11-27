@@ -21,10 +21,12 @@ config/examples/installation.example.json
 config/examples/private-access.example.json
 config/examples/sportadmin.example.json
 config/examples/svenskalag.example.json
-docs/INSTALL-SV.md
 docs/DEPENDENCIES.md
+docs/INSTALL-SV.md
 docs/RELEASE-MANIFEST.txt
 docs/RELEASE-STATUS.md
+host-install/v1-readonly-003-README.md
+host-install/v1-readonly-003.py
 pyproject.toml
 requirements-google.txt
 requirements-live.txt
@@ -39,6 +41,7 @@ src/digest_svenskalag.py
 src/direct_ical.py
 src/family_calendar.py
 src/family_calendar_demo.py
+src/family_overview.py
 src/family_rsvp.py
 src/gmail_sent.py
 src/google_readonly.py
@@ -51,10 +54,9 @@ src/sportadmin_adapter.py
 src/svenskalag_adapter.py
 src/v01_integration.py
 tests/fixtures/svenskalag_local.html
-tests/test_demo_server.py
 tests/test_calendar_only_absence.py
+tests/test_demo_server.py
 tests/test_direct_ical.py
-tests/test_family_calendar.py
 tests/test_family_025.py
 tests/test_family_026.py
 tests/test_family_027.py
@@ -63,7 +65,9 @@ tests/test_family_031.py
 tests/test_family_032.py
 tests/test_family_034.py
 tests/test_family_035.py
+tests/test_family_calendar.py
 tests/test_family_destination_pages.py
+tests/test_family_overview.py
 tests/test_google_readonly.py
 tests/test_ical_collection.py
 tests/test_identity.py
@@ -72,6 +76,7 @@ tests/test_mobile_digest.py
 tests/test_private_access.py
 tests/test_provider_transport.py
 tests/test_rc_runtime.py
+tests/test_readonly_003.py
 tests/test_state.py
 tests/test_svenskalag_adapter.py
 tests/test_v01_integration.py

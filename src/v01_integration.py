@@ -271,6 +271,7 @@ def collect_sources(gmail, calendar, google_config, family_config,
                     svenskalag_config, sportadmin_config, *, now: datetime,
                     authenticated_message, provider_inspection=True,
                     unclassified_out: list[UnclassifiedSource] | None = None,
+                    unclassified_details_out: list[dict] | None = None,
                     source_reads_out: dict[str, str] | None = None,
                     direct_presence_out: dict[str, tuple[str, ...]] | None = None,
                     direct_reader=None, include_calendar_only=True):
@@ -328,6 +329,9 @@ def collect_sources(gmail, calendar, google_config, family_config,
             allow_unclassified=unclassified_out is not None)
         if isinstance(classified, UnclassifiedSource):
             unclassified_out.append(classified)
+            if unclassified_details_out is not None:
+                unclassified_details_out.append({'source': classified,
+                                                 'event': row})
         else:
             activities.append(classified)
     if len({a.identity for a in activities}) != len(activities):
