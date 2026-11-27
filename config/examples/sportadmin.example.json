@@ -1,0 +1,14 @@
+{
+  "timezone": "Europe/Stockholm",
+  "sportadmin_teams": [
+    {
+      "team_id": "Exempel SK P14",
+      "child_id": "child-c",
+      "child_name": "Barn C",
+      "member_name": "Barn C Exempel",
+      "sender": "sport@example.invalid",
+      "hosts": ["portal.example.invalid"],
+      "route_prefix": "/calling"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=75,<76"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "family-activity-sync-core"
+version = "0.1.0.dev0"
+description = "Offline identity and state core for a Sweden-first family activity sync"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.optional-dependencies]
+# The isolated Compose demo uses only the Python standard library.
+# A future real provider browser needs the package and a separately installed
+# Chromium binary; neither is included in the demo image.
+browser = ["playwright==1.64.0"]
+test = ["pytest==9.1.1", "playwright==1.64.0"]
+google-readonly = [
+  "google-api-python-client==2.199.0",
+  "google-auth==2.57.0",
+  "google-auth-httplib2==0.4.2",
+  "google-auth-oauthlib==1.4.1",
+]
+
+[tool.setuptools]
+py-modules = [
+  "children_a03_mutation_interlock",
+  "children_identity",
+  "children_semantics",
+  "children_state",
+  "children_persistence",
+  "children_persistence_integration",
+  "family_rsvp",
+  "digest_svenskalag",
+  "mobile_digest",
+  "gmail_sent",
+  "svenskalag_adapter",
+  "sportadmin_adapter",
+  "demo_server",
+  "google_readonly",
+  "family_calendar",
+  "direct_ical",
+  "family_calendar_demo",
+  "private_access",
+  "provider_browser",
+  "v01_integration",
+  "rc_runtime",
+  "live_runtime",
+]
+package-dir = {"" = "src"}

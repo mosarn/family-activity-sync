@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "family_calendar_id": "family@example.invalid",
+  "timezone": "Europe/Stockholm",
+  "invitees": [
+    "parent-one@example.invalid",
+    "parent-two@example.invalid"
+  ],
+  "sources": [
+    {
+      "calendar_id": "subscribed-team@example.invalid",
+      "child_id": "child-a",
+      "provider": "iCal",
+      "training_prefixes": [
+        "Träning"
+      ],
+      "match_prefixes": [
+        "Match"
+      ]
+    }
+  ],
+  "calendar_only_sources": []
+}

@@ -1,0 +1,49 @@
+services:
+  live_mobile:
+    image: family-activity-sync-live:local
+    build:
+      context: .
+      dockerfile: Dockerfile.live
+    pull_policy: never
+    command: ["python", "-B", "-m", "live_runtime", "mobile"]
+    environment:
+      FAS_CONFIG_ROOT: /private/config
+      FAS_JOURNAL_ROOT: /private/journal
+      FAS_PORT: "8080"
+    user: "${FAS_UID:?set FAS_UID}:${FAS_GID:?set FAS_GID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 1g
+    restart: "no"
+    ports: ["127.0.0.1:${FAS_LIVE_PORT:-18186}:8080"]
+    networks: [private_egress]
+    volumes: ["${FAS_PRIVATE_ROOT:?set FAS_PRIVATE_ROOT}:/private:rw"]
+    tmpfs: ["/tmp:uid=${FAS_UID},gid=${FAS_GID},mode=0700,size=256m"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+  live_scheduler:
+    image: family-activity-sync-live:local
+    pull_policy: never
+    command: ["python", "-B", "-m", "live_runtime", "scheduler"]
+    environment:
+      FAS_CONFIG_ROOT: /private/config
+      FAS_JOURNAL_ROOT: /private/journal
+    user: "${FAS_UID:?set FAS_UID}:${FAS_GID:?set FAS_GID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 1g
+    restart: "no"
+    networks: [private_egress]
+    volumes: ["${FAS_PRIVATE_ROOT:?set FAS_PRIVATE_ROOT}:/private:rw"]
+    tmpfs: ["/tmp:uid=${FAS_UID},gid=${FAS_GID},mode=0700,size=256m"]
+networks:
+  private_egress:
+    driver: bridge

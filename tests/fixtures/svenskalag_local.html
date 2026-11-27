@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="sv">
+<head><meta charset="utf-8"><title>Syntetisk kallelse</title></head>
+<body data-synthetic-reply>
+  <h1>Barn A · Exempel IF P12 · Träning</h1>
+  <p>Exempelhallen · torsdag 21 nov, 17:00</p>
+  <div id="attendanceBox"><div class="content-block">
+    <table class="content-block-table">
+      <tbody data-memberid="synthetic-member">
+        <tr class="reply-status"><td>Barn A</td><td>
+          <span class="sl-badge rounded">Kallad</span>
+          <span class="sl-badge rounded {{BADGE_CLASS}}">{{BADGE}}</span>
+        </td></tr>
+        {{CONTROLS}}
+      </tbody>
+    </table>
+  </div></div>
+  <script>
+    function choose(which) {
+      document.querySelectorAll('label.reply-button').forEach(el =>
+        el.classList.toggle('selected', el.dataset.answer === which));
+    }
+    function save() {
+      const selected = document.querySelector('label.reply-button.selected');
+      const comment = document.querySelector('input[name=comment]');
+      window.syntheticSettled = false;
+      fetch('https://club.example.invalid/invites/savereply', {
+        method: 'POST', body: new URLSearchParams({
+          decision: selected?.dataset.answer || '', comment: comment?.value || ''})
+      }).then(() => { window.syntheticSettled = true; })
+        .catch(() => { window.syntheticSettled = true; });
+    }
+  </script>
+</body>
+</html>

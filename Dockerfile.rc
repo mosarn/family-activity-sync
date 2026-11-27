@@ -1,0 +1,7 @@
+FROM python:3.12.15-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src FAS_MODE=demo FAS_CONFIG_ROOT=/private/config FAS_JOURNAL_ROOT=/private/journal FAS_PORT=8080
+WORKDIR /app
+COPY src/ /app/src/
+RUN chmod -R a+rX /app/src
+EXPOSE 8080
+CMD ["python", "-B", "-m", "demo_server"]

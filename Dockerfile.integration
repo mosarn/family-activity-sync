@@ -1,0 +1,10 @@
+FROM python:3.12.15-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app/src
+WORKDIR /app
+COPY src/ /app/src/
+COPY config/examples/ /app/config/examples/
+COPY tests/test_v01_integration.py /app/tests/test_v01_integration.py
+RUN groupadd --gid 10001 fas && useradd --uid 10001 --gid 10001 --no-create-home fas \
+    && chmod -R a+rX /app/src /app/config /app/tests
+USER 10001:10001
+CMD ["python", "-B", "-m", "unittest", "discover", "-s", "/app/tests", "-p", "test_v01_integration.py", "-v"]

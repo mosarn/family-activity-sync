@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "mode": "demo",
+  "provider_inspection": true,
+  "communication_language": "en",
+  "timezone": "Europe/Stockholm",
+  "digest": {
+    "sender": "digest@example.invalid",
+    "recipient": "parent@example.invalid",
+    "form_base": "https://family.example.invalid"
+  },
+  "schedules": {
+    "collect": "06:00",
+    "family": "06:20",
+    "digest": "07:00"
+  },
+  "writes": {
+    "gmail_send": false,
+    "provider_save": false,
+    "calendar_write": false
+  },
+  "components": {
+    "google": "google-readonly.json",
+    "svenskalag": "svenskalag.json",
+    "sportadmin": "sportadmin.json",
+    "family": "family.json",
+    "owner": "private-access.json"
+  },
+  "children": [
+    {
+      "id": "child-a",
+      "name": "Barn A"
+    },
+    {
+      "id": "child-c",
+      "name": "Barn C"
+    }
+  ],
+  "credentials": {
+    "google_reader_token": "google-reader-token.json",
+    "gmail_sender_token": "gmail-sender-token.json",
+    "calendar_writer_token": "calendar-writer-token.json",
+    "svenskalag_session": "svenskalag-session.json",
+    "sportadmin_session": "sportadmin-session.json"
+  }
+}

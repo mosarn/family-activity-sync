@@ -1,0 +1,13 @@
+{
+  "timezone": "Europe/Stockholm",
+  "svenskalag_teams": [
+    {
+      "team_id": "Exempel IF P12",
+      "child_id": "child-a",
+      "child_name": "Barn A",
+      "sender": "Exempel IF - P12",
+      "hosts": ["club.example.invalid"],
+      "route_prefix": "/team-a"
+    }
+  ]
+}

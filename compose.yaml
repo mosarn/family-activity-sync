@@ -1,0 +1,44 @@
+services:
+  demo:
+    image: family-activity-sync-demo:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      network: none
+    pull_policy: never
+    environment:
+      FAS_MODE: demo
+      FAS_CONFIG_ROOT: /app/private/config
+      FAS_JOURNAL_ROOT: /app/private/journal
+      FAS_PORT: "8080"
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    restart: "no"
+    ports:
+      - "127.0.0.1:18183:8080"
+    networks:
+      - demo_internal
+    volumes:
+      - demo_config:/app/private/config
+      - demo_journal:/app/private/journal
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+networks:
+  demo_internal:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  demo_config:
+  demo_journal:

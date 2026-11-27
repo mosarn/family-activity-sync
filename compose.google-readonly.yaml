@@ -1,0 +1,24 @@
+services:
+  readcheck:
+    profiles: [google-readonly]
+    image: family-activity-sync-google-readonly:local
+    build:
+      context: .
+      dockerfile: Dockerfile.google
+    pull_policy: never
+    environment:
+      FAS_PRIVATE_ROOT: /app/private/google
+    user: "${FAS_UID:?Set FAS_UID}:${FAS_GID:?Set FAS_GID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 384m
+    network_mode: bridge
+    volumes:
+      - type: bind
+        source: ${FAS_PRIVATE_DIR:?Set FAS_PRIVATE_DIR outside the repository}
+        target: /app/private/google
+        read_only: true
+    command: ["python", "-B", "-m", "google_readonly"]

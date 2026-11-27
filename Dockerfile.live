@@ -1,0 +1,23 @@
+FROM python:3.12.15-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
+    FAS_CHROMIUM_EXECUTABLE=/usr/bin/chromium \
+    HOME=/tmp \
+    XDG_CONFIG_HOME=/tmp/.config \
+    XDG_CACHE_HOME=/tmp \
+    FAS_CONFIG_ROOT=/private/config \
+    FAS_JOURNAL_ROOT=/private/journal \
+    FAS_PORT=8080
+
+WORKDIR /app
+COPY requirements-live.txt /app/requirements-live.txt
+RUN python -m pip install --no-cache-dir --timeout 120 --retries 8 -r /app/requirements-live.txt \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends chromium \
+    && rm -rf /var/lib/apt/lists/*
+COPY src/ /app/src/
+RUN chmod -R a+rX /app/src
+EXPOSE 8080
+CMD ["python", "-B", "-m", "live_runtime", "mobile"]

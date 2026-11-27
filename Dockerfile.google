@@ -1,0 +1,13 @@
+FROM python:3.12.15-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src
+
+WORKDIR /app
+COPY requirements-google.txt /app/requirements-google.txt
+RUN python -m pip install --no-cache-dir -r /app/requirements-google.txt
+COPY src/ /app/src/
+RUN chmod -R a+rX /app/src
+
+CMD ["python", "-B", "-m", "google_readonly"]

@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "username": "demo-owner",
+  "owner_login": "demo@example.invalid",
+  "scrypt_salt_hex": "00112233445566778899aabbccddeeff",
+  "scrypt_digest_hex": "fe0adfbbfe1e96148f991703662f87e382d8479dab541ee5e504969e1323ce00"
+}

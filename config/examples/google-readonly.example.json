@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "account": "digest@example.invalid",
+  "gmail_days": 30,
+  "gmail_max_messages": 300,
+  "sent_max_messages": 10,
+  "calendar_max_events": 250,
+  "calendar_days": 90,
+  "gmail_sources": [
+    {
+      "provider": "Svenskalag",
+      "address": "svenskalag@example.invalid"
+    },
+    {
+      "provider": "SportAdmin",
+      "address": "sport@example.invalid"
+    }
+  ],
+  "calendars": [
+    {
+      "id": "family-source@example.invalid",
+      "kind": "google"
+    },
+    {
+      "id": "subscribed-team@example.invalid",
+      "kind": "ical_subscription"
+    }
+  ]
+}

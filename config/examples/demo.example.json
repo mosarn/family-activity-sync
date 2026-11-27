@@ -1,0 +1,8 @@
+{
+  "mode": "demo",
+  "timezone": "Europe/Stockholm",
+  "sender": "digest@example.invalid",
+  "recipient": "family@example.invalid",
+  "form_base": "https://family.example.invalid",
+  "token": "synthetic-compose-form-token-123456789"
+}
