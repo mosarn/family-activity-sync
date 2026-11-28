@@ -245,15 +245,15 @@ class LiveRuntimeTests(unittest.TestCase):
 
     def test_google_only_family_classified_only(self):
         result = self._google_only_family_rows((('one','uid-one','Träning syntetisk'),))
-        self.assertEqual(result['family'], {'sources':1, 'planned':1,
-            'writes':0, 'holds':0, 'unclassified_holds':0})
+        self.assertEqual(result['family'], {'sources':0, 'planned':0,
+            'writes':0, 'holds':1, 'unclassified_holds':1})
 
     def test_google_only_family_mixed_classified_and_unclassified(self):
         result = self._google_only_family_rows((
             ('one','uid-one','Träning syntetisk'),
             ('two','uid-two','Samling syntetisk')))
-        self.assertEqual(result['family'], {'sources':1, 'planned':1,
-            'writes':0, 'holds':1, 'unclassified_holds':1})
+        self.assertEqual(result['family'], {'sources':0, 'planned':0,
+            'writes':0, 'holds':2, 'unclassified_holds':2})
         self.assertEqual(list((self.journal/'family_intents').glob('*.json')), [])
         with self.assertRaisesRegex(Hold, 'SCHEDULE_NO_RETRY'):
             self._google_only_family_rows((
@@ -349,7 +349,8 @@ class LiveRuntimeTests(unittest.TestCase):
         with patch('live_runtime.verified_collection',return_value=((),(source,))):
             result = run_live_tick(self.config,self.journal,now,services)
         self.assertEqual(result['family']['writes'],0)
-        self.assertEqual(result['family']['planned'],1)
+        self.assertEqual(result['family']['planned'],0)
+        self.assertEqual(result['family']['holds'],1)
         self.assertEqual(reader.gets,0)
         with self.assertRaisesRegex(Hold,'SCHEDULE_NO_RETRY'):
             with patch('live_runtime.verified_collection',return_value=((),(source,))):

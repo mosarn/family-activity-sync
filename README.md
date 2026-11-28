@@ -1,34 +1,25 @@
-# Family Activity Sync — read_only 1.1 candidate
+# Family Activity Sync — V1 read_only beta
 
-This candidate reads configured Google Calendar and direct HTTPS iCal/ICS
-sources and plans Family Calendar changes without making them. A private
-single-family acceptance run verified complete reads, English Family
-projections and zero external writes for one configured calendar window.
-That run does not prove every provider, family or future calendar window.
+Configure a family in one private `family.yaml`, validate it, and generate a local Family Calendar preview. The preview reads Google Calendar and direct HTTPS iCal/ICS sources plus the Family destination. It shows verified personal activities, proposed actions, and HOLD. **No proposed action is executed.**
 
-Set `mode` to `read_only`, `provider_inspection` to `false`, and all write
-flags to `false` in a private `installation.json`. The Family Calendar
-projection supports `communication_language` `en` (default) or `sv`.
-Source text that cannot be rendered reliably receives a review marker.
-Personal, owner-approved text stays in a private file outside this package.
+## Start
 
-No Calendar CREATE, UPDATE or CANCEL is executed in read_only mode. Provider
-Save, Digest sending and mobile OSA are outside this beta. Existing Family
-copies are not adopted or migrated. See [installation](docs/INSTALL-SV.md)
-and [release status](docs/RELEASE-STATUS.md).
+Python 3.12 and separately installed dependencies are required. From this package root:
 
-This is a source-code read_only beta prepared for publication. The owner
-has confirmed publication rights to the project code and selected the
-[MIT license](LICENSE) under the Mo Creations public name. Direct Python
-dependencies are listed in [dependency notes](docs/DEPENDENCIES.md); they
-are installed separately and are not bundled here. Isolated dependency
-installation, synthetic startup and the local Git history have been
-verified. Onboarding with another family's real Google accounts remains
-unverified. No Docker image is distributed with this package.
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e '.[family-config,google-readonly]'
+install -d -m 700 "$HOME/.config/family-activity-sync"
+install -m 600 config/examples/family.example.yaml "$HOME/.config/family-activity-sync/family.yaml"
+.venv/bin/family validate --config "$HOME/.config/family-activity-sync/family.yaml"
+```
 
-Calendar-only Family review can use a token with only Calendar read scope when
-provider inspection is disabled. A local private HTML overview separates
-existing activities, unexecuted proposals and HOLD rows. See the
-[1.1 setup guide](host-install/v1-readonly-003-README.md). New-family OAuth
-and unattended scheduler operation remain unverified. This 1.1 candidate
-has not been published.
+Edit the private YAML with your own children, sources, and Family Calendar destination. Store your Google authorized-user read token separately as `google-reader-token.json` (mode `0600`) beside the YAML. Then use a **new** private output directory:
+
+```sh
+.venv/bin/family preview --config "$HOME/.config/family-activity-sync/family.yaml" --output "$HOME/.config/family-activity-sync/preview-001"
+```
+
+Open `preview-001/overview.html` locally. `result.json` contains source status and counts; `private-review.json` contains personal details and must stay private. An incomplete source or destination gives HOLD, never an empty calendar. A watched team or generic club calendar does not prove participation: such entries remain candidates. The preview does not start a scheduler, send mail, or write to Calendar or providers.
+
+See the [installation guide](docs/INSTALL-SV.md), [release status](docs/RELEASE-STATUS.md), and [dependency notices](docs/DEPENDENCIES.md). The source uses [MIT](LICENSE), Copyright (c) 2026 Mo Creations. Python dependencies are installed separately; no Docker image is distributed.

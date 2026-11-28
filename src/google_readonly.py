@@ -98,16 +98,39 @@ def load_config(path: Path) -> Config:
         raise Hold("GOOGLE_CONFIG_INVALID") from None
 
 
-def _exact_scopes(credentials, expected=SCOPES) -> bool:
+def _allowed_scopes(scopes, *, calendar_only=False) -> bool:
+    allowed = (frozenset(CALENDAR_ONLY_SCOPES), frozenset(SCOPES)) if calendar_only else (frozenset(SCOPES),)
+    return (isinstance(scopes, (list, tuple, set, frozenset))
+            and all(isinstance(scope, str) for scope in scopes)
+            and len(scopes) == len(set(scopes))
+            and frozenset(scopes) in allowed)
+
+
+def _approved_scopes(credentials, *, calendar_only=False) -> bool:
     scopes = getattr(credentials, "granted_scopes", None) or getattr(credentials, "scopes", None)
-    return scopes is not None and set(scopes) == set(expected)
+    return _allowed_scopes(scopes, calendar_only=calendar_only)
+
+
+def _stored_scopes(token_path: Path, *, calendar_only=False) -> tuple[str, ...]:
+    """Check the stored grant before google-auth can replace scopes in memory."""
+    def unique_fields(pairs):
+        if len({key for key, _ in pairs}) != len(pairs):
+            raise ValueError
+        return dict(pairs)
+    try:
+        value = json.loads(_private_file(token_path), object_pairs_hook=unique_fields)
+        scopes = value.get('scopes') if type(value) is dict else None
+        if type(scopes) is not list or not _allowed_scopes(scopes, calendar_only=calendar_only):
+            raise ValueError
+        return tuple(scopes)
+    except (ValueError, TypeError, UnicodeError):
+        raise Hold('GOOGLE_READER_SCOPE_INVALID') from None
 
 
 def load_services(token_path: Path, *, calendar_only=False,
                   credential_type=None, request_type=None, builder=None):
     """Reuse production's Credentials/Request/build pattern; refresh in memory."""
-    _private_file(token_path)
-    expected = CALENDAR_ONLY_SCOPES if calendar_only else SCOPES
+    stored_scopes = _stored_scopes(token_path, calendar_only=calendar_only)
     try:
         if credential_type is None:
             from google.oauth2.credentials import Credentials as credential_type
@@ -115,12 +138,12 @@ def load_services(token_path: Path, *, calendar_only=False,
             from google.auth.transport.requests import Request as request_type
         if builder is None:
             from googleapiclient.discovery import build as builder
-        credentials = credential_type.from_authorized_user_file(str(token_path), expected)
-        if not _exact_scopes(credentials, expected):
+        credentials = credential_type.from_authorized_user_file(str(token_path), stored_scopes)
+        if not _approved_scopes(credentials, calendar_only=calendar_only):
             raise Hold("GOOGLE_READER_SCOPE_INVALID")
         if credentials.expired and credentials.refresh_token:
             credentials.refresh(request_type())
-        if not credentials.valid or not _exact_scopes(credentials, expected):
+        if not credentials.valid or not _approved_scopes(credentials, calendar_only=calendar_only):
             raise Hold("GOOGLE_READER_UNAVAILABLE")
         gmail = None if calendar_only else builder("gmail", "v1", credentials=credentials,
                                                    cache_discovery=False)
@@ -229,9 +252,9 @@ def read_calendars(calendar, config: Config, *, now: datetime) -> tuple[dict, ..
     start = now.astimezone(timezone.utc)
     end = start + timedelta(days=config.calendar_days)
     rows = []
-    # Bound remote work to ten pages per calendar (at most 2,500 requested
-    # events with the configured 250-event page size). A remaining token is HOLD.
-    max_pages = 10
+    # Match the proven production Family reader's 100-page bound. A remaining
+    # continuation token after the final page is still incomplete and HOLD.
+    max_pages = 100
     for calendar_id, kind in config.calendars:
         parameters = {
             "calendarId": calendar_id,

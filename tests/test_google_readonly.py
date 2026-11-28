@@ -153,14 +153,23 @@ def test_calendar_repeated_page_token_holds(tmp_path):
         ])
 
 
-def test_calendar_unfinished_tenth_page_holds(tmp_path):
+def test_calendar_continues_after_tenth_page(tmp_path):
     pages = [{"items": [_event(str(i))], "nextPageToken": f"next-{i}"}
-             for i in range(10)]
+             for i in range(10)] + [{"items": [_event("last")]}]
+    calendar = PagedCalendar(pages)
+    rows = read_calendars(calendar, _calendar_config(tmp_path),
+                          now=datetime(2030, 11, 20, tzinfo=timezone.utc))
+    assert len(rows) == 11 and len(calendar.queries) == 11
+
+
+def test_calendar_unfinished_hundredth_page_holds(tmp_path):
+    pages = [{"items": [_event(str(i))], "nextPageToken": f"next-{i}"}
+             for i in range(100)]
     calendar = PagedCalendar(pages)
     with pytest.raises(Hold, match="^CALENDAR_READ_INCOMPLETE$"):
         read_calendars(calendar, _calendar_config(tmp_path),
                        now=datetime(2030, 11, 20, tzinfo=timezone.utc))
-    assert len(calendar.queries) == 10
+    assert len(calendar.queries) == 100
 
 
 def test_missing_optional_status_and_location_keep_source_classifiable(tmp_path):
@@ -269,7 +278,7 @@ def test_private_config_and_exact_scope_loader_never_writes_token(tmp_path):
     config, root = _config(tmp_path)
     assert len(config.calendars) == 2
     token = root / "token.json"
-    token.write_text('{"synthetic":"placeholder"}')
+    token.write_text(json.dumps({'scopes': list(SCOPES)}))
     token.chmod(0o600)
     before = token.read_bytes()
     class Credentials:
@@ -309,7 +318,7 @@ def test_private_config_and_exact_scope_loader_never_writes_token(tmp_path):
 def test_calendar_only_loader_uses_exact_scope_and_never_builds_gmail(tmp_path):
     _, root = _config(tmp_path)
     token = root / "token.json"
-    token.write_text('{"synthetic":"placeholder"}')
+    token.write_text(json.dumps({'scopes': list(CALENDAR_ONLY_SCOPES)}))
     token.chmod(0o600)
     before = token.read_bytes()
     requested = []
@@ -347,10 +356,10 @@ def test_calendar_only_loader_uses_exact_scope_and_never_builds_gmail(tmp_path):
     assert token.read_bytes() == before
 
 
-def test_calendar_only_loader_rejects_extra_gmail_scope(tmp_path):
+def test_calendar_only_loader_accepts_exact_two_read_scopes_without_gmail_client(tmp_path):
     _, root = _config(tmp_path)
     token = root / "token.json"
-    token.write_text('{"synthetic":"placeholder"}')
+    token.write_text(json.dumps({'scopes': list(SCOPES)}))
     token.chmod(0o600)
 
     class Credentials:
@@ -361,9 +370,63 @@ def test_calendar_only_loader_rejects_extra_gmail_scope(tmp_path):
 
         @staticmethod
         def from_authorized_user_file(path, scopes):
-            assert tuple(scopes) == CALENDAR_ONLY_SCOPES
+            assert tuple(scopes) == SCOPES
             return Credentials()
 
-    with pytest.raises(Hold, match="^GOOGLE_READER_SCOPE_INVALID$"):
+    built = []
+    def builder(name, version, **kwargs):
+        built.append(name)
+        return 'calendar-client'
+    gmail, calendar = load_services(token, calendar_only=True,
+        credential_type=Credentials, request_type=object, builder=builder)
+    assert gmail is None and calendar == 'calendar-client'
+    assert built == ['calendar']
+
+
+@pytest.mark.parametrize('stored', [
+    [],
+    [SCOPES[0]],
+    [SCOPES[1], SCOPES[1]],
+    [SCOPES[1], 'https://www.googleapis.com/auth/gmail.send'],
+    [SCOPES[1], 'https://www.googleapis.com/auth/calendar.events'],
+    [SCOPES[1], 'https://www.googleapis.com/auth/unknown'],
+    [*SCOPES, 'https://www.googleapis.com/auth/gmail.send'],
+    None,
+])
+def test_calendar_only_rejects_disallowed_stored_scopes_before_google_loader(tmp_path, stored):
+    _, root = _config(tmp_path)
+    token = root / 'token.json'
+    token.write_text(json.dumps({'scopes': stored}))
+    token.chmod(0o600)
+    called = []
+    class Credentials:
+        @staticmethod
+        def from_authorized_user_file(*args):
+            called.append(True)
+            raise AssertionError('must not load an unapproved grant')
+    with pytest.raises(Hold, match='^GOOGLE_READER_SCOPE_INVALID$'):
         load_services(token, calendar_only=True, credential_type=Credentials,
                       request_type=object, builder=lambda *args, **kwargs: None)
+    assert not called
+
+
+def test_calendar_only_rejects_ambiguous_duplicate_scope_field(tmp_path):
+    _, root = _config(tmp_path)
+    token = root / 'token.json'
+    token.write_text('{"scopes":' + json.dumps(list(CALENDAR_ONLY_SCOPES))
+                     + ',"scopes":' + json.dumps(list(SCOPES)) + '}')
+    token.chmod(0o600)
+    with pytest.raises(Hold, match='^GOOGLE_READER_SCOPE_INVALID$'):
+        load_services(token, calendar_only=True, credential_type=object,
+                      request_type=object, builder=lambda *args, **kwargs: None)
+
+
+def test_provider_mode_still_rejects_calendar_only_and_extra_write_scope(tmp_path):
+    _, root = _config(tmp_path)
+    token = root / 'token.json'
+    for scopes in (list(CALENDAR_ONLY_SCOPES), [*SCOPES, 'https://www.googleapis.com/auth/gmail.send']):
+        token.write_text(json.dumps({'scopes': scopes}))
+        token.chmod(0o600)
+        with pytest.raises(Hold, match='^GOOGLE_READER_SCOPE_INVALID$'):
+            load_services(token, credential_type=object, request_type=object,
+                          builder=lambda *args, **kwargs: None)

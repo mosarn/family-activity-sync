@@ -18,6 +18,7 @@ WORDS = {
         'reason': 'Reason', 'original': 'Original source title',
         'source_label': 'Calendar', 'unknown': 'Not available',
         'global_hold': 'The read was incomplete. Review the source before using this plan.',
+        'candidates': 'Uncertain source candidates (not personal activities):',
         'TITLE_UNCLASSIFIED': 'Activity type could not be confirmed.',
         'CANCELLED_TITLE_UNBOUND': 'Cancellation has no verified owned copy.',
         'SOURCE_UID_CONFLICT': 'The source identity conflicts with another activity.',
@@ -55,6 +56,7 @@ WORDS = {
         'reason': 'Orsak', 'original': 'Originaltitel',
         'source_label': 'Kalender', 'unknown': 'Saknas',
         'global_hold': 'Läsningen var ofullständig. Granska källan innan planen används.',
+        'candidates': 'Osäkra källkandidater (inte personliga aktiviteter):',
         'TITLE_UNCLASSIFIED': 'Aktivitetstypen kan inte bekräftas.',
         'CANCELLED_TITLE_UNBOUND': 'Inställelsen saknar verifierad ägd kopia.',
         'SOURCE_UID_CONFLICT': 'Källidentiteten står i konflikt med en annan aktivitet.',
@@ -156,6 +158,9 @@ def render_overview(summary: dict, details: dict, language: str,
     if summary.get('status') == 'HOLD':
         sections.insert(0, '<p class="hold">' + escape(words['global_hold']) +
                         ' ' + escape(reason(summary.get('reason'))) + '</p>')
+    if summary.get('uncertain_candidates') is not None:
+        sections.insert(0, '<p class="notice">' + escape(words['candidates']) + ' ' +
+                        str(int(summary['uncertain_candidates'])) + '</p>')
     return ('<!doctype html><html lang="' + language + '"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<meta name="referrer" content="no-referrer">'

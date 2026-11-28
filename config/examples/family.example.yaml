@@ -1,0 +1,35 @@
+# Copy outside this repository. All values below are synthetic.
+version: 1
+timezone: Europe/Stockholm
+communication_language: en
+mode: read_only
+check_personal_invitations: false
+parents:
+  - id: parent-a
+    email: parent-a@example.invalid
+    family_invitee: true
+    digest_recipient: true
+children:
+  - id: child-a
+    name: Child A
+google:
+  reader_account: reader@example.invalid
+  family_calendar_id: family@example.invalid
+sources:
+  google_calendars:
+    - id: club-events
+      calendar_id: club-events@example.invalid
+      kind: ical_subscription
+      scope: club_schedule
+  gmail_invitations: []
+  direct_ical: []
+memberships:
+  - id: child-a-team
+    child: child-a
+    organization: Example Sports Club
+    team: U12
+    provider: ical
+    calendar_source: club-events
+    watch:
+      training_prefixes: ["Training "]
+      match_prefixes: ["Match "]

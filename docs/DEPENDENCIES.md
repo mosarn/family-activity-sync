@@ -15,13 +15,14 @@ distributed with this source release.
 | `playwright` | `==1.64.0` | Optional provider browser / live requirement | Apache-2.0 | [microsoft/playwright-python](https://github.com/microsoft/playwright-python) |
 | `pytest` | `==9.1.1` | Tests only | MIT | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) |
 | `setuptools` | `>=75,<76` | Build backend only | MIT | [pypa/setuptools](https://github.com/pypa/setuptools) |
+| `PyYAML` | `>=6.0,<7` | Private `family.yaml` validation and compilation | MIT | [yaml/pyyaml](https://github.com/yaml/pyyaml) |
 
-The core package declares no mandatory runtime dependencies. Exact runtime
-pins are in `requirements-live.txt` and `requirements-google.txt`; the build
-and optional test requirements are in `pyproject.toml`. Duplicate appearances
+The core package declares no mandatory runtime dependencies. The V1 YAML and
+Calendar preview route installs `.[family-config,google-readonly]`. Exact
+runtime pins are in `requirements-live.txt` and `requirements-google.txt`;
+the build and optional test requirements are in `pyproject.toml`. Duplicate appearances
 of a package in those files describe different installation paths, not
-bundled copies. License identification is based on the matching installed
-package metadata for the six exact pins and the upstream project metadata
-for `setuptools`. Transitive dependencies are resolved when these packages
+bundled copies. License identification is based on installed package metadata
+and upstream project metadata. Transitive dependencies are resolved when these packages
 are installed and are not distributed in this source candidate. An image
 release would need its own full dependency and notice review.

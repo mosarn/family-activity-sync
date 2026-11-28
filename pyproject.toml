@@ -9,7 +9,13 @@ description = "Offline identity and state core for a Sweden-first family activit
 requires-python = ">=3.12,<3.13"
 dependencies = []
 
+[project.scripts]
+family-config = "family_yaml:main"
+family = "family_cli:main"
+
 [project.optional-dependencies]
+family-config = ["PyYAML>=6.0,<7"]
+
 # The isolated Compose demo uses only the Python standard library.
 # A future real provider browser needs the package and a separately installed
 # Chromium binary; neither is included in the demo image.
@@ -41,10 +47,13 @@ py-modules = [
   "family_calendar",
   "direct_ical",
   "family_calendar_demo",
+  "family_overview",
   "private_access",
   "provider_browser",
   "v01_integration",
   "rc_runtime",
   "live_runtime",
+  "family_yaml",
+  "family_cli",
 ]
 package-dir = {"" = "src"}

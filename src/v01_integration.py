@@ -80,12 +80,21 @@ def load_installation(path: Path) -> Installation:
         ZoneInfo(value['timezone'])
         digest = value['digest']
         digest_keys = {'sender', 'recipient', 'form_base'}
-        if (type(digest) is not dict or set(digest) not in ((digest_keys,)
+        base_digest = set(digest) - {'recipients', 'delivery'} if type(digest) is dict else set()
+        if (type(digest) is not dict or base_digest not in ((digest_keys,)
                 if provider_inspection else ({'sender'}, digest_keys))
                 or not _address(digest['sender'])
-                or (set(digest) == digest_keys and (not _address(digest['recipient'])
+                or (base_digest == digest_keys and (not _address(digest['recipient'])
                     or not isinstance(digest['form_base'], str)
                     or not re.fullmatch(r'https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9_-]+)*', digest['form_base'])))):
+            raise ValueError
+        if (value['mode'] == 'active' and set(digest) != base_digest
+                or 'delivery' in digest and digest['delivery'] != 'family'
+                or 'recipients' in digest and (type(digest['recipients']) is not list
+                    or len(digest['recipients']) > 2
+                    or len(set(digest['recipients'])) != len(digest['recipients'])
+                    or any(type(item) is not str or _address(item) != item.casefold()
+                           for item in digest['recipients']))):
             raise ValueError
         schedules, writes = value['schedules'], value['writes']
         if (type(schedules) is not dict or set(schedules) != JOBS
@@ -154,6 +163,12 @@ def load_family_bundle(root: Path):
                     or t.child_name != children[t.child_id] for t in (*sv.teams, *sp.teams)))
             or any(r.child_id not in children or r.calendar_id not in dict(google.calendars)
                    for r in family.sources)
+            or (installation.provider_inspection and any(
+                r.team_id is not None and not any(
+                    t.team_id == r.team_id and t.child_id == r.child_id
+                    for t in (sv.teams if r.provider == 'Svenskalag' else
+                              sp.teams if r.provider == 'SportAdmin' else ()))
+                for r in family.sources))
             or any(not set(r.child_ids) <= set(children) for r in family.calendar_only_sources)
             or (installation.provider_inspection and (
                 not {'Svenskalag','SportAdmin'} <= {provider for provider, _ in google.sources}
@@ -167,6 +182,11 @@ def load_family_bundle(root: Path):
 def provider_for_installation(installation: Installation, root: Path, sv, sp):
     """Choose the already staged provider adapter from exact invitation identity."""
     root = Path(root)
+    def read_state(key):
+        path = root / installation.credentials[key]
+        return None if (installation.mode == 'read_only' and not path.exists()
+                        and not path.is_symlink()) else path
+
     def provider_for(invitation):
         sv_ok, sp_ok = valid_svenskalag(sv, invitation), valid_sportadmin(sp, invitation)
         if sv_ok == sp_ok:
@@ -175,14 +195,14 @@ def provider_for_installation(installation: Installation, root: Path, sv, sp):
             team = next(t for t in sv.teams if t.team_id == invitation.team_id)
             if installation.mode == 'active' and not team.route_prefix:
                 raise Hold('PERSONAL_ROUTE_UNVERIFIED')
-            session = root / installation.credentials['svenskalag_session']
+            session = read_state('svenskalag_session')
             browser = BrowserProvider(sv, PlaywrightPageFactory(
                 team.hosts, storage_state=session, read_only=installation.mode == 'read_only',
                 allow_read_resources=installation.mode == 'read_only'),
                 require_route_prefix=installation.mode != 'read_only')
         else:
             team = next(t for t in sp.teams if t.team_id == invitation.team_id)
-            session = root / installation.credentials['sportadmin_session']
+            session = read_state('sportadmin_session')
             browser = SportAdminProvider(sp, SportAdminBrowser(sp,
                 PlaywrightPageFactory(team.hosts, storage_state=session,
                                       read_only=installation.mode == 'read_only')))
@@ -239,15 +259,19 @@ def due_jobs(config: Installation, now: datetime) -> tuple[str, ...]:
                  if config.schedules[job] == minute)
 
 
-def run_due_once(config: Installation, now: datetime, journal_root: Path, handlers: dict):
+def run_due_once(config: Installation, now: datetime, journal_root: Path, handlers: dict,
+                 *, jobs_override: tuple[str, ...] | None = None):
     """Reserve each scheduled job durably before dispatch; no automatic retry."""
     root = Path(journal_root)
     if (root.is_symlink() or not root.is_dir() or root.stat().st_mode & 0o077
             or set(handlers) != JOBS):
         raise Hold('SCHEDULE_UNVERIFIED')
+    if jobs_override is not None and (jobs_override != ('family',)
+            or config.mode != 'read_only' or any(config.writes.values())):
+        raise Hold('SCHEDULE_OVERRIDE_INVALID')
     day = now.astimezone(ZoneInfo(config.timezone)).date().isoformat()
     results = {}
-    for job in due_jobs(config, now):
+    for job in (jobs_override if jobs_override is not None else due_jobs(config, now)):
         marker = root / f'schedule-{day}-{job}.json'
         try:
             fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
@@ -276,8 +300,6 @@ def collect_sources(gmail, calendar, google_config, family_config,
                     direct_presence_out: dict[str, tuple[str, ...]] | None = None,
                     direct_reader=None, include_calendar_only=True):
     """Fail closed unless mail transport independently authenticates each candidate."""
-    if unclassified_out is not None and provider_inspection:
-        raise Hold('UNCLASSIFIED_MODE_INVALID')
     candidates = read_gmail(gmail, google_config) if provider_inspection else ()
     invitations = []
     # Without provider inspection no personal invitation can be accepted;

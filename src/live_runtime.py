@@ -18,7 +18,8 @@ from wsgiref.simple_server import make_server
 from zoneinfo import ZoneInfo
 
 from demo_server import QuietHandler
-from family_calendar import (AbsenceJournal, CalendarOnlyActivity, FamilyJournal,
+from family_calendar import (AbsenceJournal, Activity, CalendarOnlyActivity,
+                             FamilyJournal, UnclassifiedSource, _matches, _source_id,
                              execute_one, load_production_owned, observe_absences, plan)
 from family_rsvp import Hold, Journal
 from gmail_sent import GmailSentVerifier
@@ -105,13 +106,72 @@ def _verified_no(sources, invitations, journal: Journal):
     return verified_no_bindings(sources, invitations, bindings, journal)
 
 
+def select_personally_relevant(family, sources, invitations, copies, production_owned,
+                               sv=None, sp=None, matched_invitations_out=None):
+    """Use existing exact identities before treating a club row as personal.
+
+    Calendar subscriptions and title prefixes classify candidates, not a
+    child's attendance. The caller has already completed source and target
+    reads and independently verified any personal invitations.
+    """
+    teams = {('Svenskalag', team.team_id, team.child_id) for team in sv.teams} if sv else set()
+    if sp:
+        teams.update(('SportAdmin', team.team_id, team.child_id) for team in sp.teams)
+    personal = set()
+    for invitation in invitations:
+        matches = [source for source in sources if isinstance(source, Activity)
+                   and source.child_id == invitation.child_id
+                   and source.activity == invitation.activity
+                   and source.start == invitation.starts_at
+                   and source.location == invitation.location
+                   and any(rule.calendar_id == source.calendar_id
+                           and rule.child_id == source.child_id
+                           and rule.team_id == invitation.team_id
+                           and (rule.provider, invitation.team_id, invitation.child_id) in teams
+                           for rule in family.sources)]
+        if len(matches) > 1:
+            raise Hold('PERSONAL_ACTIVITY_AMBIGUOUS')
+        if matches:
+            if matches[0].identity in personal:
+                raise Hold('PERSONAL_ACTIVITY_AMBIGUOUS')
+            personal.add(matches[0].identity)
+            if matched_invitations_out is not None:
+                matched_invitations_out.add(invitation.question_id)
+    selected, candidates = [], []
+    for source in sources:
+        if isinstance(source, CalendarOnlyActivity):
+            selected.append(source)  # explicit child binding on this source type
+            continue
+        linked = [copy for copy in copies if _matches(source, copy)]
+        related = any((_source_id(copy)[0] == source.identity or
+                       _source_id(copy)[1] == source.ical_uid)
+                      for copy in copies)
+        production_related = (source.identity in production_owned or
+            any(row['source_uid'] == source.ical_uid
+                for row in production_owned.values()))
+        if (source.identity in personal or production_related
+                or linked or related):
+            selected.append(source)  # planner still verifies ownership/conflicts
+            continue
+        rules = [rule for rule in family.sources if rule.calendar_id == source.calendar_id
+                 and rule.child_id == source.child_id]
+        label = rules[0].provider if len(rules) == 1 else 'Club calendar'
+        candidates.append(UnclassifiedSource(source.calendar_id, source.event_id,
+            source.ical_uid, source.child_id, 'PERSONAL_RELEVANCE_UNVERIFIED',
+            source.activity, source.start, source.end, label))
+    return tuple(selected), tuple(candidates)
+
+
 def run_live_tick(config_root: Path, journal_root: Path, now: datetime,
-                  services: Services):
+                  services: Services, *, family_preview_out: dict | None = None):
     """One scheduled minute. Each job re-reads source and destination fresh."""
     config_root, journal_root = Path(config_root), Path(journal_root)
     installation, google, sv, sp, family = load_family_bundle(config_root)
     if installation.mode not in {'read_only', 'active'} or now.tzinfo is None:
         raise Hold('LIVE_MODE_OR_CLOCK_INVALID')
+    if family_preview_out is not None and (installation.mode != 'read_only'
+            or any(installation.writes.values())):
+        raise Hold('FAMILY_PREVIEW_READ_ONLY_REQUIRED')
     production_owned = load_production_owned(
         config_root / 'production-owned-readonly.json', family)
     if ((services.gmail_reader is not None
@@ -128,16 +188,22 @@ def run_live_tick(config_root: Path, journal_root: Path, now: datetime,
                        if family.calendar_only_sources else None)
 
     def read(*, include_calendar_only=True):
-        unclassified = [] if (installation.mode == 'read_only'
-                              and not installation.provider_inspection) else None
+        unclassified = []
         source_reads = {}
         direct_presence = {}
-        invitations, activities = verified_collection(
-            google, sv, sp, family, services, now=now,
-            provider_inspection=installation.provider_inspection,
-            unclassified_out=unclassified, source_reads_out=source_reads,
-            direct_presence_out=direct_presence,
-            include_calendar_only=include_calendar_only)
+        if family_preview_out is not None:
+            family_preview_out['source_reads'] = source_reads
+        try:
+            invitations, activities = verified_collection(
+                google, sv, sp, family, services, now=now,
+                provider_inspection=installation.provider_inspection,
+                unclassified_out=unclassified, source_reads_out=source_reads,
+                direct_presence_out=direct_presence,
+                include_calendar_only=include_calendar_only)
+        except Hold as error:
+            if family_preview_out is not None:
+                family_preview_out['reason'] = str(error)
+            raise
         if any(state != 'complete' for state in source_reads.values()):
             raise Hold('FAMILY_SOURCE_INCOMPLETE')
         return invitations, activities, tuple(unclassified or ()), source_reads, direct_presence
@@ -145,7 +211,7 @@ def run_live_tick(config_root: Path, journal_root: Path, now: datetime,
     def collect():
         invitations, activities, unclassified, _, _ = read()
         result = {'invitations': len(invitations), 'activities': len(activities)}
-        if installation.mode == 'read_only' and not installation.provider_inspection:
+        if not installation.provider_inspection:
             result['unclassified_holds'] = len(unclassified)
         return result
 
@@ -153,14 +219,37 @@ def run_live_tick(config_root: Path, journal_root: Path, now: datetime,
         invitations, sources, unclassified, source_reads, direct_presence = read()
         transport = GoogleFamilyTransport(family, services.calendar_reader,
                                            services.calendar_writer, installation=installation)
-        destination = transport.list_events()
+        source_reads['family_target'] = 'not_started'
+        try:
+            destination = transport.list_events()
+        except Hold as error:
+            source_reads['family_target'] = 'incomplete'
+            if family_preview_out is not None:
+                family_preview_out['reason'] = str(error)
+            raise
+        source_reads['family_target'] = 'complete'
+        if installation.mode == 'read_only':
+            sources, relevance_candidates = select_personally_relevant(
+                family, sources, invitations, destination, production_owned, sv, sp)
+            unclassified = (*unclassified, *relevance_candidates)
+        if family_preview_out is not None:
+            family_preview_out['unclassified'] = unclassified
         absent = observe_absences(family, sources, destination, source_reads,
             direct_presence, absence_journal, family_journal, now=now)
         sources = (*sources, *absent)
         no = _verified_no(sources, invitations, rsvp)
-        actions = plan(family, sources, destination, source_complete=True,
-            destination_complete=True, no_bindings=no, rsvp_journal=rsvp,
-            family_journal=family_journal, production_owned=production_owned)
+        try:
+            actions = plan(family, sources, destination, source_complete=True,
+                destination_complete=True, no_bindings=no, rsvp_journal=rsvp,
+                family_journal=family_journal, production_owned=production_owned)
+        except Hold as error:
+            if family_preview_out is not None:
+                family_preview_out['reason'] = str(error)
+            raise
+        if family_preview_out is not None:
+            family_preview_out.update(sources=sources, actions=actions,
+                unclassified=unclassified, destination_count=len(destination),
+                invitation_count=len(invitations))
         writable = [(source, action) for source, action in zip(sources, actions)
                     if action.operation in {'CREATE', 'UPDATE', 'CANCEL'}]
         if unclassified and installation.enabled('calendar_write'):
@@ -176,7 +265,7 @@ def run_live_tick(config_root: Path, journal_root: Path, now: datetime,
         result = {'sources': len(sources), 'planned': len(actions),
                 'writes': int(installation.enabled('calendar_write') and bool(writable)),
                 'holds': sum(a.operation == 'HOLD' for a in actions) + len(unclassified)}
-        if installation.mode == 'read_only' and not installation.provider_inspection:
+        if not installation.provider_inspection:
             result['unclassified_holds'] = len(unclassified)
         return result
 
@@ -215,7 +304,8 @@ def run_live_tick(config_root: Path, journal_root: Path, now: datetime,
         return {'pending': len(pending), 'sent': path.is_file()}
 
     return run_due_once(installation, now, schedule_root,
-        {'collect': collect, 'family': family_job, 'digest': digest_job})
+        {'collect': collect, 'family': family_job, 'digest': digest_job},
+        jobs_override=('family',) if family_preview_out is not None else None)
 
 
 class LiveMobile:
