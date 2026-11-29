@@ -1,5 +1,6 @@
 .dockerignore
 .gitignore
+CHANGELOG.md
 Dockerfile
 Dockerfile.google
 Dockerfile.integration
@@ -22,10 +23,13 @@ config/examples/installation.example.json
 config/examples/private-access.example.json
 config/examples/sportadmin.example.json
 config/examples/svenskalag.example.json
+docs/ARCHITECTURE.md
 docs/DEPENDENCIES.md
+docs/FEATURES.md
 docs/INSTALL-SV.md
 docs/RELEASE-MANIFEST.txt
 docs/RELEASE-STATUS.md
+docs/ROADMAP.md
 host-install/v1-readonly-003-README.md
 host-install/v1-readonly-003.py
 pyproject.toml

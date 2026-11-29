@@ -1,0 +1,20 @@
+# Features and evidence levels
+
+**Published** means part of the supported manual read-only beta. **Private pilot verified** means observed in a separately configured private installation; it does not imply a usable public workflow. **In development** means source, staging, or synthetic tests exist but general live acceptance is outstanding. **Planned** means a product goal rather than a released capability. A feature can have a published read-only part and a later write part.
+
+| Capability | Level | Current boundary |
+| --- | --- | --- |
+| Private `family.yaml`, `family validate`, local `family preview` | **Published** | Manual use; synthetic package acceptance and a previously configured private family's read-only preview. New-family OAuth remains unverified. |
+| Google Calendar sources and Family destination | **Published, read-only** | Read scope and completeness checks; no Calendar modification. |
+| Direct HTTPS iCal/ICS and explicit child binding | **Published, read-only** | General source/UID/occurrence handling and synthetic regression; write effects are disabled. |
+| Identity, relevance, duplicate checks, Family plan and HOLD | **Published, read-only** | Watched club entries remain candidates. CREATE/UPDATE/CANCEL are proposals; exact existing copies can be REUSE. |
+| Local HTML/JSON overview and English/Swedish Family standard text | **Published** | English is default. Reports contain private details. Digest/RSVP localization is incomplete. |
+| Personal Svenskalag and SportAdmin inspection | **In development** | One selected Svenskalag invitation passed a private staging read without Save. A new family's full provider path is not accepted. |
+| Daily Digest with seven-day view, deadlines and attention items | **Private pilot verified; public version in development** | The private installation sent a Digest with independent Gmail Sent readback. Public sending is off; preview and delivery work has synthetic tests. |
+| Mobile RSVP, provider Save and independent readback | **Private pilot verified; public version in development** | Private YES/NO cases exist. Public form and transaction components are partial and disabled. Uncertainty requires HOLD/NO_RETRY. |
+| Mobile receipts, second provider readback and grouped failure alert | **Private pilot installed; public version in development** | Installed private code passed synthetic tests. A genuine post-install alert and all new readback cases remain unobserved. |
+| Family Calendar CREATE/UPDATE and scheduled execution | **Private pilot verified; public version in development** | The private schedule has written bounded changes; a later exact CREATE had independent readback. Public preview never executes. |
+| CANCEL after verified NO or complete source absence | **Private pilot rules; public write behavior planned** | Requires exact ownership, complete observations, a journal and readback. Absence alone is not permission to delete. |
+| Unattended scheduler and new-family onboarding | **Planned acceptance** | Development/container examples exist; live OAuth setup and stable unattended operation for a new family are unverified. |
+
+Private pilot evidence cannot be transferred to another family's account, provider session, calendar, or journal. See [architecture](ARCHITECTURE.md), [roadmap](ROADMAP.md), and [release status](RELEASE-STATUS.md).

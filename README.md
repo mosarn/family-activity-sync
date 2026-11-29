@@ -1,6 +1,20 @@
-# Family Activity Sync — V1 read_only beta
+# FamilySync — V1 read_only beta
 
-Configure a family in one private `family.yaml`, validate it, and generate a local Family Calendar preview. The preview reads Google Calendar and direct HTTPS iCal/ICS sources plus the Family destination. It shows verified personal activities, proposed actions, and HOLD. **No proposed action is executed.**
+Parents often have to piece together a child's week from several calendars, club invitations, and messages. FamilySync aims to put the relevant activities in one place, show what needs a decision, and keep the family calendar useful without guessing who will attend.
+
+The complete product vision is a daily overview by email, a mobile way to answer personal club invitations, and a Family Calendar that reflects verified activities and decisions. The diagram shows that **product vision**, including stages beyond the published beta:
+
+```mermaid
+flowchart TB
+  A[Calendars + club invitations] --> B[FamilySync]
+  B --> C[Daily Digest]
+  B --> D[Mobile RSVP]
+  B --> E[Family Calendar]
+```
+
+**The published release is a manual, read-only beta.** With a private family configuration, it reads selected Google calendars and HTTPS iCal/ICS feeds, checks the Family destination, and produces a local preview. Parents can see verified activities, proposed Calendar actions, and explicit HOLD reasons. The preview executes no proposed action, sends no email, and submits no provider response. Daily Digest, mobile RSVP, and Calendar writing are later public stages.
+
+The [feature matrix](docs/FEATURES.md) distinguishes this beta from private pilot results, development, and plans. The private pilot has sent Daily Digests, processed mobile RSVP decisions, and made bounded Calendar changes with journals and independent readback; those results do not make the public write paths ready for use. See the [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [change history](CHANGELOG.md).
 
 ## Start
 
@@ -22,4 +36,6 @@ Edit the private YAML with your own children, sources, and Family Calendar desti
 
 Open `preview-001/overview.html` locally. `result.json` contains source status and counts; `private-review.json` contains personal details and must stay private. An incomplete source or destination gives HOLD, never an empty calendar. A watched team or generic club calendar does not prove participation: such entries remain candidates. The preview does not start a scheduler, send mail, or write to Calendar or providers.
 
-See the [installation guide](docs/INSTALL-SV.md), [release status](docs/RELEASE-STATUS.md), and [dependency notices](docs/DEPENDENCIES.md). The source uses [MIT](LICENSE), Copyright (c) 2026 Mo Creations. Python dependencies are installed separately; no Docker image is distributed.
+The beta has been tested with synthetic data and a previously configured private family's read-only sources. A new family's OAuth setup, complete source access, and unattended scheduling have not been verified as a general installation.
+
+See the [Swedish installation guide](docs/INSTALL-SV.md), [release status](docs/RELEASE-STATUS.md), and [dependency notices](docs/DEPENDENCIES.md). The source uses [MIT](LICENSE), Copyright (c) 2026 Mo Creations. Python dependencies are installed separately; no Docker image is distributed.
