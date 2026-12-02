@@ -2,10 +2,16 @@
 
 This file records public repository milestones. Unreleased plans and private pilot evidence appear in [features](docs/FEATURES.md) and [roadmap](docs/ROADMAP.md), not as shipped features.
 
-## Unreleased — documentation candidate
+## Unreleased — Google onboarding candidate
+
+- Add a Calendar-only `family connect-google` browser flow that creates a private token once.
+- Hold on missing or broader granted scopes and on interrupted consent; bound the local callback wait.
+- Explain Desktop OAuth client setup and the first Family preview path.
+
+## 2026-11-29 — documentation update (`24ab9c8`)
 
 - Explain the product vision, architecture, feature maturity, and release order.
-- Keep the manual read-only beta and its code unchanged.
+- Kept the manual read-only beta and its code unchanged.
 
 ## 2026-11-28 — configurable V1 read-only beta (`f70d465`)
 

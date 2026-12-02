@@ -25,12 +25,18 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[family-config,google-readonly]'
 install -d -m 700 "$HOME/.config/family-activity-sync"
 install -m 600 config/examples/family.example.yaml "$HOME/.config/family-activity-sync/family.yaml"
-.venv/bin/family validate --config "$HOME/.config/family-activity-sync/family.yaml"
 ```
 
-Edit the private YAML with your own children, sources, and Family Calendar destination. Store your Google authorized-user read token separately as `google-reader-token.json` (mode `0600`) beside the YAML. Then use a **new** private output directory:
+Edit the private YAML with your own children, sources, and Family Calendar destination. Use your family's Google Cloud Desktop OAuth client to connect a Google account that can read every selected calendar. The [installation guide](docs/INSTALL-SV.md#google-och-direkt-ical) covers the Cloud settings, private client file, and browser consent. Then run:
 
 ```sh
+.venv/bin/family connect-google --client "$HOME/.config/family-activity-sync/google-client.json" --token "$HOME/.config/family-activity-sync/google-reader-token.json"
+```
+
+The command requests only Calendar events read access and creates a private token file. Use a **new** private output directory for the first preview:
+
+```sh
+.venv/bin/family validate --config "$HOME/.config/family-activity-sync/family.yaml"
 .venv/bin/family preview --config "$HOME/.config/family-activity-sync/family.yaml" --output "$HOME/.config/family-activity-sync/preview-001"
 ```
 

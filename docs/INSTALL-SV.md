@@ -7,7 +7,6 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[family-config,google-readonly]'
 install -d -m 700 "$HOME/.config/family-activity-sync"
 install -m 600 config/examples/family.example.yaml "$HOME/.config/family-activity-sync/family.yaml"
-.venv/bin/family validate --config "$HOME/.config/family-activity-sync/family.yaml"
 ```
 
 Fyll i `family.yaml`: föräldrar, barn, källkalendrar, Family Calendar-mål, föreningar, lag och bevakade aktivitetstyper. Exemplet är syntetiskt och kan valideras utan nätkontakt. `validate` kontrollerar YAML och befintliga JSON-scheman. Det styrker inte deltagande eller Google-åtkomst.
@@ -16,15 +15,27 @@ En **bevakad aktivitet** är ett urval av möjliga källposter. En **personligt 
 
 ## Google och direkt iCal
 
-Skapa en egen Google OAuth authorized-user-token med Calendar events read scope. Calendar-only-läge accepterar exakt Calendar events read eller exakt Calendar events read plus Gmail read. Skrivscope och extra/otydliga scope avvisas. Förvara token som `google-reader-token.json` med filrättighet `0600` bredvid YAML, eller i en separat privat `--secrets`-katalog (`0700`). Kontot måste få läsa samtliga valda källkalendrar och Family-målet. Projektet skapar inte token interaktivt; se [Googles Calendar-guide](https://developers.google.com/workspace/calendar/api/quickstart/python) med eget konto.
+Använd ett Google Cloud-projekt som familjen kontrollerar. Aktivera Calendar API, konfigurera OAuth-skärmen och ladda ned en **Desktop app**-klient enligt [Googles Calendar-guide](https://developers.google.com/workspace/calendar/api/quickstart/python). En befintlig Desktop-klient i familjens projekt kan återanvändas om den har rätt API och OAuth-inställningar; skapa ingen extra klient bara för FamilySync. Om projektet är i testläge måste kontot vara tillåten testanvändare. För externa appar i läget Testing kan en Calendar-refresh-token löpa ut efter sju dagar enligt [Googles OAuth-dokumentation](https://developers.google.com/identity/protocols/oauth2); räkna då med nytt samtycke för fortsatt preview. Lägg klient-JSON utanför Git i samma privata katalog som YAML och sätt filrättighet `0600`.
+
+Kör detta på datorn där webbläsaren öppnas. Kommandot öppnar Googles samtycke via en tillfällig lokal callback, begär **endast Calendar events read** och skapar en ny tokenfil utan att skriva över en befintlig:
+
+```sh
+install -m 600 /sökväg/till/nedladdad-desktop-klient.json "$HOME/.config/family-activity-sync/google-client.json"
+.venv/bin/family connect-google --client "$HOME/.config/family-activity-sync/google-client.json" --token "$HOME/.config/family-activity-sync/google-reader-token.json"
+```
+
+Välj det Googlekonto som har läsbehörighet till **varje** vald källkalender och Family-målet. Kontot måste också anges som `google.reader_account` i YAML. Tokenfilen är privat (`0600`); lägg den aldrig i Git. En tidigare token kan användas om den har exakt Calendar events read eller exakt Calendar events read plus Gmail read. `connect-google` begär bara Calendar-scope för denna beta. Om token saknar refresh-behörighet eller Google ger andra scope, avbryts anslutningen utan tokenfil. Ta hand om en befintlig token separat innan ett nytt försök. En separat privat `--secrets`-katalog (`0700`) kan användas för token vid preview.
+
+**Serverinstallation:** kör `connect-google` på en lokal dator med webbläsare och samma FamilySync-version. Överför sedan enbart `google-reader-token.json` via en betrodd krypterad kanal till serverns privata katalog (`0700`) och verifiera `0600` på filen innan `preview` körs där. Desktop-klienten behöver inte kopieras separat: tokenfilen innehåller dess klientuppgifter och ska därför skyddas som en hemlighet. Kommandot öppnar en lokal callback på den dator där det körs; ett vanligt SSH-anrop till en server utan lokal webbläsare är inte den dokumenterade vägen. Om samtycket avbryts eller callbacken uteblir avslutas försöket efter tio minuter utan att skapa tokenfilen.
 
 En direkt HTTPS-iCal-URL anges genom privat `url_file` i YAML. URL:en ligger i en separat `0600`-fil, och barnen binds uttryckligen. Det syntetiska exemplet har ingen direkt iCal-källa.
 
 ## Läs och granska
 
-Använd `mode: read_only` och `check_personal_invitations: false`. `family preview` kräver alla skrivflaggor av och skapar en ny privat engångskatalog (`0700`):
+Använd `mode: read_only` och `check_personal_invitations: false`. Kör `family validate` efter YAML-ändringarna och kontrollera kalender-ID:n och läsdelningen i Google. `family preview` kräver alla skrivflaggor av och skapar en ny privat engångskatalog (`0700`):
 
 ```sh
+.venv/bin/family validate --config "$HOME/.config/family-activity-sync/family.yaml"
 .venv/bin/family preview --config "$HOME/.config/family-activity-sync/family.yaml" --output "$HOME/.config/family-activity-sync/preview-001"
 ```
 

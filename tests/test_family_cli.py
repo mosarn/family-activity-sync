@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from family_calendar import Activity, calendar_only_activity
-from family_cli import preview, validate
+from family_cli import connect_google, preview, validate
 from family_rsvp import Hold
 from google_readonly import CALENDAR_ONLY_SCOPES
 from live_runtime import Services
@@ -66,6 +66,98 @@ def test_new_family_validate_and_invalid_config():
         source.write_text(yaml.safe_dump(data)); source.chmod(0o600)
         with pytest.raises(Exception):
             validate(source)
+
+
+def test_connect_google_calendar_only_private_create_once():
+    with tempfile.TemporaryDirectory() as dirname:
+        private = Path(dirname) / 'private'; private.mkdir(mode=0o700)
+        client = private / 'client.json'
+        client.write_text(json.dumps({'installed': {'client_id': 'synthetic-id',
+            'client_secret': 'synthetic-secret',
+            'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+            'token_uri': 'https://oauth2.googleapis.com/token'}}))
+        client.chmod(0o600)
+        token = private / 'google-reader-token.json'
+        class Credentials:
+            valid = True
+            refresh_token = 'synthetic-refresh'
+            granted_scopes = CALENDAR_ONLY_SCOPES[0]
+            scopes = list(CALENDAR_ONLY_SCOPES)
+            def to_json(self):
+                return json.dumps({'scopes': self.scopes, 'refresh_token': self.refresh_token})
+        class Flow:
+            @staticmethod
+            def from_client_secrets_file(path, scopes):
+                assert path == str(client)
+                assert scopes == list(CALENDAR_ONLY_SCOPES)
+                return Flow()
+            def run_local_server(self, **kwargs):
+                assert kwargs == {'port': 0, 'open_browser': True,
+                                  'timeout_seconds': 600}
+                return Credentials()
+        connect_google(client, token, flow_type=Flow)
+        assert token.stat().st_mode & 0o777 == 0o600
+        assert json.loads(token.read_text())['scopes'] == list(CALENDAR_ONLY_SCOPES)
+        with pytest.raises(Hold, match='GOOGLE_TOKEN_DESTINATION_UNAVAILABLE'):
+            connect_google(client, token, flow_type=Flow)
+
+
+def test_connect_google_rejects_broad_grant_before_token_creation():
+    with tempfile.TemporaryDirectory() as dirname:
+        private = Path(dirname) / 'private'; private.mkdir(mode=0o700)
+        client = private / 'client.json'
+        client.write_text(json.dumps({'installed': {'client_id': 'synthetic-id',
+            'client_secret': 'synthetic-secret',
+            'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+            'token_uri': 'https://oauth2.googleapis.com/token'}}))
+        client.chmod(0o600)
+        class Flow:
+            @staticmethod
+            def from_client_secrets_file(*args):
+                return Flow()
+            def run_local_server(self, **kwargs):
+                class Credentials:
+                    valid = True
+                    refresh_token = 'synthetic-refresh'
+                    granted_scopes = ['https://www.googleapis.com/auth/calendar.events']
+                    scopes = list(CALENDAR_ONLY_SCOPES)
+                return Credentials()
+        token = private / 'google-reader-token.json'
+        with pytest.raises(Hold, match='GOOGLE_READER_SCOPE_INVALID'):
+            connect_google(client, token, flow_type=Flow)
+        assert not token.exists()
+
+
+def test_connect_google_abort_or_missing_grant_leaves_no_token():
+    with tempfile.TemporaryDirectory() as dirname:
+        private = Path(dirname) / 'private'; private.mkdir(mode=0o700)
+        client = private / 'client.json'
+        client.write_text(json.dumps({'installed': {'client_id': 'synthetic-id',
+            'client_secret': 'synthetic-secret',
+            'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+            'token_uri': 'https://oauth2.googleapis.com/token'}}))
+        client.chmod(0o600)
+        token = private / 'google-reader-token.json'
+        class Aborted:
+            @classmethod
+            def from_client_secrets_file(cls, *args):
+                return cls()
+            def run_local_server(self, **kwargs):
+                raise TimeoutError('synthetic timeout')
+        with pytest.raises(Hold, match='GOOGLE_OAUTH_FAILED'):
+            connect_google(client, token, flow_type=Aborted)
+        assert not token.exists()
+        class MissingGrant(Aborted):
+            def run_local_server(self, **kwargs):
+                class Credentials:
+                    valid = True
+                    refresh_token = 'synthetic-refresh'
+                    granted_scopes = None
+                    scopes = list(CALENDAR_ONLY_SCOPES)
+                return Credentials()
+        with pytest.raises(Hold, match='GOOGLE_READER_SCOPE_INVALID'):
+            connect_google(client, token, flow_type=MissingGrant)
+        assert not token.exists()
 
 
 def test_preview_uses_existing_family_job_and_summarizes_club_candidates():

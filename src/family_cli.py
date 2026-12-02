@@ -16,7 +16,7 @@ from family_calendar import _projection
 from family_overview import render_overview
 from family_rsvp import Hold
 from family_yaml import FamilyYamlError, compile_family, render_family
-from google_readonly import _stored_scopes
+from google_readonly import CALENDAR_ONLY_SCOPES, _allowed_scopes, _stored_scopes
 from live_runtime import load_private_services, run_live_tick
 from v01_integration import load_family_bundle
 
@@ -70,6 +70,53 @@ def validate(path: Path) -> dict:
             _json(generated / filename, value)
         load_family_bundle(generated)
     return documents
+
+
+def connect_google(client_path: Path, token_path: Path, *, flow_type=None) -> None:
+    """Obtain a Calendar-only grant in the user's browser; never overwrite a token."""
+    client_path = _private_file(Path(client_path).expanduser().absolute())
+    _private_dir(client_path.parent)
+    token_path = Path(token_path).expanduser().absolute()
+    _private_dir(token_path.parent)
+    if (client_path.resolve().is_relative_to(PROJECT)
+            or token_path.resolve().is_relative_to(PROJECT)):
+        raise Hold('GOOGLE_PRIVATE_PATH_REQUIRED')
+    if token_path.is_symlink() or token_path.exists() or token_path.name != 'google-reader-token.json':
+        raise Hold('GOOGLE_TOKEN_DESTINATION_UNAVAILABLE')
+    try:
+        client = json.loads(client_path.read_text(encoding='utf-8'))
+        if (type(client) is not dict or set(client) != {'installed'}
+                or not isinstance(client['installed'], dict)
+                or not all(client['installed'].get(key) for key in
+                           ('client_id', 'client_secret', 'auth_uri', 'token_uri'))
+                or client['installed']['auth_uri'] != 'https://accounts.google.com/o/oauth2/auth'
+                or client['installed']['token_uri'] != 'https://oauth2.googleapis.com/token'):
+            raise ValueError
+    except (ValueError, UnicodeError):
+        raise Hold('GOOGLE_DESKTOP_CLIENT_REQUIRED') from None
+    if flow_type is None:
+        from google_auth_oauthlib.flow import InstalledAppFlow as flow_type
+    try:
+        flow = flow_type.from_client_secrets_file(str(client_path), list(CALENDAR_ONLY_SCOPES))
+        credentials = flow.run_local_server(port=0, open_browser=True,
+                                            timeout_seconds=600)
+    except Exception:
+        raise Hold('GOOGLE_OAUTH_FAILED') from None
+    granted = credentials.granted_scopes
+    if isinstance(granted, str):
+        granted = granted.split()
+    if not credentials.valid or not credentials.refresh_token or not _allowed_scopes(granted,
+            calendar_only=True) or frozenset(granted) != frozenset(CALENDAR_ONLY_SCOPES):
+        raise Hold('GOOGLE_READER_SCOPE_INVALID')
+    payload = credentials.to_json()
+    try:
+        stored = json.loads(payload)
+        if not _allowed_scopes(stored.get('scopes'), calendar_only=True) or \
+                frozenset(stored['scopes']) != frozenset(CALENDAR_ONLY_SCOPES):
+            raise ValueError
+    except ValueError:
+        raise Hold('GOOGLE_READER_SCOPE_INVALID') from None
+    _new_file(token_path, payload + '\n')
 
 
 def _details(family, captured: dict) -> dict:
@@ -176,8 +223,14 @@ def preview(yaml_path: Path, output: Path, *, secrets_dir: Path | None = None,
 def main() -> int:
     parser = argparse.ArgumentParser(prog='family')
     commands = parser.add_subparsers(dest='command', required=True)
-    for command in ('validate', 'preview'):
+    for command in ('validate', 'preview', 'connect-google'):
         part = commands.add_parser(command)
+        if command == 'connect-google':
+            part.add_argument('--client', required=True, type=Path,
+                              help='private Google Desktop OAuth client JSON')
+            part.add_argument('--token', required=True, type=Path,
+                              help='new private google-reader-token.json')
+            continue
         part.add_argument('--config', required=True, type=Path, help='private family.yaml')
         if command == 'preview':
             part.add_argument('--output', required=True, type=Path,
@@ -186,7 +239,10 @@ def main() -> int:
                               help='private directory with google-reader-token.json')
     args = parser.parse_args()
     try:
-        if args.command == 'validate':
+        if args.command == 'connect-google':
+            connect_google(args.client, args.token)
+            print('FAMILY_CONNECT_GOOGLE_PASS scopes=calendar.events.readonly token=private')
+        elif args.command == 'validate':
             documents = validate(args.config)
             print('FAMILY_VALIDATE_PASS children=' +
                 str(len(documents['installation.json']['children'])) + ' writes=0')
