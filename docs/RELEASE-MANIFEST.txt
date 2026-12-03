@@ -88,4 +88,5 @@ tests/test_rc_runtime.py
 tests/test_readonly_003.py
 tests/test_state.py
 tests/test_svenskalag_adapter.py
+tests/test_team_match_preview.py
 tests/test_v01_integration.py

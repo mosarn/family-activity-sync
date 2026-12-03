@@ -40,7 +40,7 @@ The command requests only Calendar events read access and creates a private toke
 .venv/bin/family preview --config "$HOME/.config/family-activity-sync/family.yaml" --output "$HOME/.config/family-activity-sync/preview-001"
 ```
 
-Open `preview-001/overview.html` locally. `result.json` contains source status and counts; `private-review.json` contains personal details and must stay private. An incomplete source or destination gives HOLD, never an empty calendar. A watched team or generic club calendar does not prove participation: such entries remain candidates. The preview does not start a scheduler, send mail, or write to Calendar or providers.
+Open `preview-001/overview.html` locally. `result.json` contains source status and counts; `private-review.json` contains personal details and must stay private. An incomplete source or destination gives HOLD, never an empty calendar. If a watched source title contains a configured standalone team code, such as `F2017`, the preview shows it under **Team activities – not yet confirmed** for that child. This is a team match, not proof of personal participation; ambiguous matches remain among other uncertain candidates. The current matcher does not recognize textual group names such as `LT9 Vit`, and it never treats `P14` and `P2014` as aliases. Only personally verified activities enter the action plan. The preview does not start a scheduler, send mail, or write to Calendar or providers.
 
 The beta has been tested with synthetic data and a previously configured private family's read-only sources. A new family's OAuth setup, complete source access, and unattended scheduling have not been verified as a general installation.
 

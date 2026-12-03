@@ -22,6 +22,8 @@ from v01_integration import load_family_bundle
 
 PROJECT = Path(__file__).resolve().parents[1]
 ACTIONS = ('CREATE', 'UPDATE', 'REUSE', 'CANCEL', 'HOLD')
+TEAM_CODE = re.compile(r'[A-Za-z]{1,3}[0-9]{2,4}\Z')
+TITLE_TEAM_CODE = re.compile(r'(?<!\w)[A-Za-z]{1,3}[0-9]{2,4}(?!\w)', re.IGNORECASE)
 
 
 def _private_dir(path: Path) -> Path:
@@ -119,7 +121,40 @@ def connect_google(client_path: Path, token_path: Path, *, flow_type=None) -> No
     _new_file(token_path, payload + '\n')
 
 
-def _details(family, captured: dict) -> dict:
+def _team_activity_rows(family, candidates) -> tuple[list[dict], list]:
+    """Present exact team-code matches; candidates never enter the action plan."""
+    team_rows, other = [], []
+    for source in candidates:
+        title = source.original_title
+        if (source.reason not in {'PERSONAL_RELEVANCE_UNVERIFIED',
+                                  'TITLE_UNCLASSIFIED', 'CHILD_TO_CONFIRM'}
+                or not isinstance(title, str) or source.start is None
+                or source.end is None):
+            other.append(source)
+            continue
+        tokens = {match.group().casefold() for match in TITLE_TEAM_CODE.finditer(title)}
+        matches = [rule for rule in family.sources
+                   if rule.calendar_id == source.calendar_id
+                   and isinstance(rule.team, str) and TEAM_CODE.fullmatch(rule.team)
+                   and tokens == {rule.team.casefold()}
+                   and re.search(r'(?<!\w)' + re.escape(rule.team) +
+                       r'(?!\w|[-/][A-Za-z0-9])', title, re.IGNORECASE)]
+        if len(matches) != 1 or source.child_id not in (None, matches[0].child_id):
+            other.append(source)  # Multiple teams or children remain HOLD.
+            continue
+        team_rows.append({
+            'source_calendar_id': source.calendar_id,
+            'child_id': matches[0].child_id,
+            'team': matches[0].team,
+            'original_title': title,
+            'start': source.start.isoformat(), 'end': source.end.isoformat(),
+            'location': source.location,
+            'action': 'NOT_CONFIRMED', 'reason': 'TEAM_ACTIVITY_NOT_CONFIRMED',
+        })
+    return team_rows, other
+
+
+def _details(family, captured: dict, *, team_view=False) -> dict:
     activities = []
     for source, action in zip(captured.get('sources', ()), captured.get('actions', ())):
         activities.append({
@@ -133,14 +168,17 @@ def _details(family, captured: dict) -> dict:
             'start': source.start.isoformat(), 'end': source.end.isoformat(),
             'location': source.location, 'projection': _projection(family, source),
         })
+    team_rows, remaining = (_team_activity_rows(family, captured.get('unclassified', ()))
+                            if team_view else ([], captured.get('unclassified', ())))
     candidates = [{
         'source_calendar_id': source.calendar_id, 'child_id': source.child_id,
         'reason': source.reason, 'original_title': source.original_title,
         'start': source.start.isoformat() if source.start else None,
         'end': source.end.isoformat() if source.end else None,
-        'source_label': source.source_label,
-    } for source in captured.get('unclassified', ())]
-    return {'activities': activities, 'uncertain_candidates': candidates}
+        'location': source.location, 'source_label': source.source_label,
+    } for source in remaining]
+    return {'activities': activities, 'team_activities': team_rows,
+            'uncertain_candidates': candidates}
 
 
 def preview(yaml_path: Path, output: Path, *, secrets_dir: Path | None = None,
@@ -181,9 +219,10 @@ def preview(yaml_path: Path, output: Path, *, secrets_dir: Path | None = None,
     summary = {'status': 'HOLD', 'reason': 'FAMILY_PREVIEW_HOLD',
                'source_reads': {}, 'selected_for_plan': 0,
                'verified_personal_invitations': 0, 'uncertain_candidates': 0,
+               'team_activities': 0, 'other_uncertain_candidates': 0,
                'actions': {action: 0 for action in ACTIONS},
                'calendar_actions_executed': 0, 'external_writes': 0}
-    details = {'activities': [], 'uncertain_candidates': []}
+    details = {'activities': [], 'team_activities': [], 'uncertain_candidates': []}
     try:
         clients = services or load_private_services(config, loaded, sv, sp)
         if (clients.gmail_sender is not None or clients.calendar_writer is not None
@@ -193,13 +232,15 @@ def preview(yaml_path: Path, output: Path, *, secrets_dir: Path | None = None,
         tick = run_live_tick(config, journal, now, clients, family_preview_out=captured)
         if set(tick) != {'family'} or tick['family']['writes'] != 0:
             raise Hold('PREVIEW_JOB_UNVERIFIED')
-        details = _details(family, captured)
+        details = _details(family, captured, team_view=True)
         counts = Counter(action.operation for action in captured.get('actions', ()))
         summary.update(status='PASS', reason=None,
             source_reads=dict(captured['source_reads']),
             selected_for_plan=len(captured['sources']),
             verified_personal_invitations=captured['invitation_count'],
             uncertain_candidates=len(captured['unclassified']),
+            team_activities=len(details['team_activities']),
+            other_uncertain_candidates=len(details['uncertain_candidates']),
             actions={action: counts[action] for action in ACTIONS})
     except Exception as error:
         reason = captured.get('reason') or str(error)
@@ -210,10 +251,12 @@ def preview(yaml_path: Path, output: Path, *, secrets_dir: Path | None = None,
             uncertain_candidates=len(captured.get('unclassified', ())))
         if captured.get('unclassified'):
             details = _details(family, captured)
-    # Detailed names/IDs live only in this private 0600 report. The HTML shows
-    # selected activities and an aggregate candidate count, never the club feed.
+            summary['other_uncertain_candidates'] = len(details['uncertain_candidates'])
+    # Detailed IDs and other uncertain rows stay in the private 0600 report.
+    # HTML shows only selected rows, exact team matches and aggregate remainder.
     _json(output / 'private-review.json', details)
     html_details = {'activities': details['activities'], 'unclassified': []}
+    html_details['team_activities'] = details['team_activities']
     _new_file(output / 'overview.html', render_overview(summary, html_details,
         loaded.communication_language, google.calendars, loaded.children))
     _json(output / 'result.json', summary)

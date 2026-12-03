@@ -12,6 +12,12 @@ WORDS = {
         'existing': 'Already in Family Calendar',
         'proposed': 'Suggested calendar changes',
         'review': 'Needs review',
+        'personal_group': 'Personally verified activities',
+        'team': 'Team activities – not yet confirmed',
+        'other_candidates': 'Other uncertain candidates',
+        'private_details': 'Review the private report for details.',
+        'not_confirmed': 'Not confirmed',
+        'TEAM_ACTIVITY_NOT_CONFIRMED': 'Team match only; personal participation is not confirmed.',
         'empty': 'No activities in this group.',
         'date': 'Date and time', 'activity': 'Activity', 'child': 'Child',
         'place': 'Place', 'source': 'Source', 'action': 'Planned action',
@@ -50,6 +56,12 @@ WORDS = {
         'existing': 'Finns redan i familjekalendern',
         'proposed': 'Föreslagna kalenderändringar',
         'review': 'Behöver granskas',
+        'personal_group': 'Personligt verifierade aktiviteter',
+        'team': 'Lagaktiviteter – ännu inte bekräftade',
+        'other_candidates': 'Övriga osäkra kandidater',
+        'private_details': 'Granska den privata rapporten för detaljer.',
+        'not_confirmed': 'Inte bekräftad',
+        'TEAM_ACTIVITY_NOT_CONFIRMED': 'Endast lagträff; personligt deltagande är inte bekräftat.',
         'empty': 'Inga aktiviteter i denna grupp.',
         'date': 'Datum och tid', 'activity': 'Aktivitet', 'child': 'Barn',
         'place': 'Plats', 'source': 'Källa', 'action': 'Planerad åtgärd',
@@ -105,7 +117,7 @@ def render_overview(summary: dict, details: dict, language: str,
     source_names = {calendar_id: f"{words['source_label']} {index}"
                     for index, (calendar_id, _) in enumerate(calendars, 1)}
     child_names = dict(children)
-    groups = {'existing': [], 'proposed': [], 'review': []}
+    groups = {'existing': [], 'proposed': [], 'review': [], 'team': []}
 
     def reason(value):
         return words.get(value, words['review']) if value else ''
@@ -129,7 +141,9 @@ def render_overview(summary: dict, details: dict, language: str,
         when = start if end == words['unknown'] else f'{start} – {end}'
         cells = (when, activity, escape(str(child)),
                  escape(str(item.get('location') or words['unknown'])),
-                 escape(str(source)), escape(str(item.get('action') or 'HOLD')),
+                 escape(str(source)),
+                 escape(words['not_confirmed'] if item.get('action') == 'NOT_CONFIRMED'
+                        else str(item.get('action') or 'HOLD')),
                  escape(reason(item.get('reason'))))
         headings = tuple(words[key] for key in ('date', 'activity', 'child', 'place',
                                                 'source', 'action', 'reason'))
@@ -144,17 +158,24 @@ def render_overview(summary: dict, details: dict, language: str,
         add(group, item)
     for item in details.get('unclassified', ()):  # verified source, uncertain title
         add('review', item, unclassified=True)
+    for item in details.get('team_activities', ()):  # display only, never planned
+        add('team', item, unclassified=True)
 
-    sections = []
+    sections = [f'<h2>{escape(words["personal_group"])}</h2>']
     headings = tuple(words[key] for key in ('date', 'activity', 'child', 'place',
                                             'source', 'action', 'reason'))
-    for key in ('existing', 'proposed', 'review'):
+    for key in ('existing', 'proposed', 'review', 'team'):
         body = ''.join(groups[key])
         sections.append(f'<section><h2>{escape(words[key])} ({len(groups[key])})</h2>' +
                         ('<table><thead><tr>' + ''.join(
                             f'<th>{escape(heading)}</th>' for heading in headings) +
                          '</tr></thead><tbody>' + body + '</tbody></table>'
                          if body else f'<p>{escape(words["empty"])}</p>') + '</section>')
+    other_count = int(summary.get('other_uncertain_candidates',
+                                  len(details.get('unclassified', ()))))
+    sections.append('<section><h2>' + escape(words['other_candidates']) +
+                    f' ({other_count})</h2><p>' + escape(words['private_details']) +
+                    '</p></section>')
     if summary.get('status') == 'HOLD':
         sections.insert(0, '<p class="hold">' + escape(words['global_hold']) +
                         ' ' + escape(reason(summary.get('reason'))) + '</p>')

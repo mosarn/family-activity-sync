@@ -56,6 +56,7 @@ class SourceRule:
     training_prefixes: tuple[str, ...]
     match_prefixes: tuple[str, ...]
     team_id: str | None = None
+    team: str | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -145,12 +146,14 @@ def load_config(path: Path) -> Config:
             raise ValueError
         rules = []
         for item in sources:
-            if (not isinstance(item, dict) or set(item) - {"team_id"} != {
+            if (not isinstance(item, dict) or set(item) - {"team_id", "team"} != {
                     "calendar_id", "child_id", "provider", "training_prefixes", "match_prefixes"
             } or any(not isinstance(item[k], str) or not item[k].strip()
                      for k in ("calendar_id", "child_id", "provider"))
                     or ("team_id" in item and (not isinstance(item["team_id"], str)
                         or not item["team_id"].strip()))
+                    or ("team" in item and (not isinstance(item["team"], str)
+                        or not 1 <= len(item["team"].strip()) <= 60))
                     or item["calendar_id"] == calendar_id
                     or item["provider"] not in {"Svenskalag", "SportAdmin", "iCal"}):
                 raise ValueError
@@ -164,7 +167,8 @@ def load_config(path: Path) -> Config:
                 raise ValueError
             rules.append(SourceRule(item["calendar_id"], item["child_id"],
                                     item["provider"], tuple(item["training_prefixes"]),
-                                    tuple(item["match_prefixes"]), item.get("team_id")))
+                                    tuple(item["match_prefixes"]), item.get("team_id"),
+                                    item.get("team")))
         if len({(r.calendar_id, r.child_id) for r in rules}) != len(rules):
             raise ValueError
         direct = value.get("calendar_only_sources", [])
@@ -288,7 +292,7 @@ def calendar_only_activity(config: Config, source_id: str, *, uid: str,
 
 @dataclass(frozen=True, repr=False)
 class UnclassifiedSource:
-    """Verified source identity with no configured activity prefix; never writable."""
+    """Verified source candidate excluded from the action plan."""
     calendar_id: str
     event_id: str
     ical_uid: str
@@ -298,6 +302,7 @@ class UnclassifiedSource:
     start: datetime | None = None
     end: datetime | None = None
     source_label: str | None = None
+    location: str | None = None
 
 
 def activity_from_event(config: Config, calendar_id: str, event: dict, *,
@@ -339,12 +344,14 @@ def activity_from_event(config: Config, calendar_id: str, event: dict, *,
                 and re.match(r"^[^\W\d_]+träning(?=\W|$)", title, re.IGNORECASE)):
             matches.append((rules[0], "TRAINING"))
         if not matches and allow_unclassified and len(rules) == 1:
-            return UnclassifiedSource(calendar_id, event_id, uid, rules[0].child_id)
+            return UnclassifiedSource(calendar_id, event_id, uid, rules[0].child_id,
+                "TITLE_UNCLASSIFIED", title, start, end, rules[0].provider, location)
         if not matches and allow_unclassified and len(rules) > 1:
             providers = {rule.provider for rule in rules}
             return UnclassifiedSource(calendar_id, event_id, uid, None,
                 "CHILD_TO_CONFIRM", title, start, end,
-                next(iter(providers)) if len(providers) == 1 else "Shared calendar")
+                next(iter(providers)) if len(providers) == 1 else "Shared calendar",
+                location)
         if len(matches) != 1:
             raise ValueError
         rule, kind = matches[0]

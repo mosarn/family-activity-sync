@@ -158,7 +158,7 @@ def select_personally_relevant(family, sources, invitations, copies, production_
         label = rules[0].provider if len(rules) == 1 else 'Club calendar'
         candidates.append(UnclassifiedSource(source.calendar_id, source.event_id,
             source.ical_uid, source.child_id, 'PERSONAL_RELEVANCE_UNVERIFIED',
-            source.activity, source.start, source.end, label))
+            source.activity, source.start, source.end, label, source.location))
     return tuple(selected), tuple(candidates)
 
 

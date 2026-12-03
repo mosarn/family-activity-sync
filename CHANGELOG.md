@@ -2,7 +2,13 @@
 
 This file records public repository milestones. Unreleased plans and private pilot evidence appear in [features](docs/FEATURES.md) and [roadmap](docs/ROADMAP.md), not as shipped features.
 
-## Unreleased — Google onboarding candidate
+## Unreleased — team activity preview candidate
+
+- Show exact, child- and source-bound team-code matches in a separate read-only preview group without treating them as confirmed participation.
+- Keep ambiguous matches among uncertain candidates and outside the Calendar action plan.
+- Document that textual `LT9 Vit` is unsupported and that `P14` and `P2014` are distinct codes.
+
+## 2026-12-02 — Google onboarding (`1eeda07`)
 
 - Add a Calendar-only `family connect-google` browser flow that creates a private token once.
 - Hold on missing or broader granted scopes and on interrupted consent; bound the local callback wait.

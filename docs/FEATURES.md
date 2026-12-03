@@ -8,6 +8,7 @@
 | Google Calendar sources and Family destination | **Published, read-only** | Read scope and completeness checks; no Calendar modification. |
 | Direct HTTPS iCal/ICS and explicit child binding | **Published, read-only** | General source/UID/occurrence handling and synthetic regression; write effects are disabled. |
 | Identity, relevance, duplicate checks, Family plan and HOLD | **Published, read-only** | Watched club entries remain candidates. CREATE/UPDATE/CANCEL are proposals; exact existing copies can be REUSE. |
+| Team-code activities in local preview | **Published, read-only** | Exact child- and source-bound codes appear as not yet confirmed, outside the action plan. Text groups such as `LT9 Vit` are unsupported; `P14` and `P2014` are distinct. Ambiguous matches remain uncertain. |
 | Local HTML/JSON overview and English/Swedish Family standard text | **Published** | English is default. Reports contain private details. Digest/RSVP localization is incomplete. |
 | Personal Svenskalag and SportAdmin inspection | **In development** | One selected Svenskalag invitation passed a private staging read without Save. A new family's full provider path is not accepted. |
 | Daily Digest with seven-day view, deadlines and attention items | **Private pilot verified; public version in development** | The private installation sent a Digest with independent Gmail Sent readback. Public sending is off; preview and delivery work has synthetic tests. |

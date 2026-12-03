@@ -51,6 +51,7 @@ class FamilyYamlTests(unittest.TestCase):
         self.assertEqual(before['family.json']['sources'][0]['calendar_id'],
                          after['family.json']['sources'][0]['calendar_id'])
         self.assertNotIn('team_id', after['family.json']['sources'][0])
+        self.assertEqual(after['family.json']['sources'][0]['team'], 'U13')
         self.assertEqual(after['family.json']['sources'][0]['training_prefixes'], ['Practice '])
 
     def test_unknown_child_duplicate_source_and_secret_key_hold(self):

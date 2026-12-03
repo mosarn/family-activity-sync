@@ -185,7 +185,8 @@ def compile_family(path: Path) -> dict[str, dict]:
             _fail('watch prefixes required')
         rule = {'calendar_id': calendar_by_id[member['calendar_source']]['calendar_id'],
                 'child_id': member['child'], 'provider': {'svenskalag': 'Svenskalag',
-                'sportadmin': 'SportAdmin', 'ical': 'iCal'}[member['provider']], **prefixes}
+                'sportadmin': 'SportAdmin', 'ical': 'iCal'}[member['provider']],
+                'team': _text(member['team']), **prefixes}
         if 'provider_team_id' in member:
             if not inspect or member['provider'] == 'ical': _fail('unverified provider team')
             rule['team_id'] = _text(member['provider_team_id'])
