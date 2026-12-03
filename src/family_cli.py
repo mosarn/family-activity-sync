@@ -24,6 +24,17 @@ PROJECT = Path(__file__).resolve().parents[1]
 ACTIONS = ('CREATE', 'UPDATE', 'REUSE', 'CANCEL', 'HOLD')
 TEAM_CODE = re.compile(r'[A-Za-z]{1,3}[0-9]{2,4}\Z')
 TITLE_TEAM_CODE = re.compile(r'(?<!\w)[A-Za-z]{1,3}[0-9]{2,4}(?!\w)', re.IGNORECASE)
+TEXT_GROUP = re.compile(r'[A-Za-zÅÄÖåäö0-9]+(?: [A-Za-zÅÄÖåäö0-9]+)+\Z')
+
+
+def _has_exact_group(title: str, group: str) -> bool:
+    """Require a configured whole phrase bounded by title separators."""
+    if not TEXT_GROUP.fullmatch(group):
+        return False
+    phrase = r' +'.join(re.escape(part) for part in group.split(' '))
+    return bool(re.search(r'(?<![\w/\-])' + phrase +
+                          r'(?=$| +$| +[-:|,;()\[\]]|[:|,;()\[\]])',
+                          title, re.IGNORECASE))
 
 
 def _private_dir(path: Path) -> Path:
@@ -122,7 +133,7 @@ def connect_google(client_path: Path, token_path: Path, *, flow_type=None) -> No
 
 
 def _team_activity_rows(family, candidates) -> tuple[list[dict], list]:
-    """Present exact team-code matches; candidates never enter the action plan."""
+    """Present exact team-code or configured group matches outside the action plan."""
     team_rows, other = [], []
     for source in candidates:
         title = source.original_title
@@ -133,23 +144,37 @@ def _team_activity_rows(family, candidates) -> tuple[list[dict], list]:
             other.append(source)
             continue
         tokens = {match.group().casefold() for match in TITLE_TEAM_CODE.finditer(title)}
-        matches = [rule for rule in family.sources
+        code_matches = [rule for rule in family.sources
                    if rule.calendar_id == source.calendar_id
                    and isinstance(rule.team, str) and TEAM_CODE.fullmatch(rule.team)
                    and tokens == {rule.team.casefold()}
                    and re.search(r'(?<!\w)' + re.escape(rule.team) +
                        r'(?!\w|[-/][A-Za-z0-9])', title, re.IGNORECASE)]
+        group_matches = [rule for rule in family.sources
+                         if rule.calendar_id == source.calendar_id
+                         and isinstance(rule.group, str)
+                         and _has_exact_group(title, rule.group)]
+        # A second configured label, or a code alongside a group, is ambiguous.
+        matches = code_matches if not group_matches else (
+            group_matches if not tokens and not code_matches else [])
+        if len(group_matches) > 1:
+            matches = []
         if len(matches) != 1 or source.child_id not in (None, matches[0].child_id):
             other.append(source)  # Multiple teams or children remain HOLD.
             continue
         team_rows.append({
             'source_calendar_id': source.calendar_id,
             'child_id': matches[0].child_id,
-            'team': matches[0].team,
+            'team': matches[0].team, 'group': matches[0].group,
             'original_title': title,
             'start': source.start.isoformat(), 'end': source.end.isoformat(),
             'location': source.location,
-            'action': 'NOT_CONFIRMED', 'reason': 'TEAM_ACTIVITY_NOT_CONFIRMED',
+            'action': 'NOT_CONFIRMED',
+            'reason': ('TEAM_ACTIVITY_TYPE_UNSUPPORTED' if
+                       source.reason == 'TITLE_UNCLASSIFIED' else
+                       'TEAM_ACTIVITY_NOT_CONFIRMED'),
+            'activity_type': ('UNSUPPORTED' if source.reason == 'TITLE_UNCLASSIFIED'
+                              else 'UNCONFIRMED'),
         })
     return team_rows, other
 

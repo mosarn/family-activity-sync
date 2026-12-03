@@ -141,7 +141,7 @@ def load_services(token_path: Path, *, calendar_only=False,
         credentials = credential_type.from_authorized_user_file(str(token_path), stored_scopes)
         if not _approved_scopes(credentials, calendar_only=calendar_only):
             raise Hold("GOOGLE_READER_SCOPE_INVALID")
-        if credentials.expired and credentials.refresh_token:
+        if not credentials.valid and credentials.refresh_token:
             credentials.refresh(request_type())
         if not credentials.valid or not _approved_scopes(credentials, calendar_only=calendar_only):
             raise Hold("GOOGLE_READER_UNAVAILABLE")

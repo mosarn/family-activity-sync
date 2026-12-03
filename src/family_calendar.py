@@ -57,6 +57,7 @@ class SourceRule:
     match_prefixes: tuple[str, ...]
     team_id: str | None = None
     team: str | None = None
+    group: str | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -146,7 +147,7 @@ def load_config(path: Path) -> Config:
             raise ValueError
         rules = []
         for item in sources:
-            if (not isinstance(item, dict) or set(item) - {"team_id", "team"} != {
+            if (not isinstance(item, dict) or set(item) - {"team_id", "team", "group"} != {
                     "calendar_id", "child_id", "provider", "training_prefixes", "match_prefixes"
             } or any(not isinstance(item[k], str) or not item[k].strip()
                      for k in ("calendar_id", "child_id", "provider"))
@@ -154,6 +155,8 @@ def load_config(path: Path) -> Config:
                         or not item["team_id"].strip()))
                     or ("team" in item and (not isinstance(item["team"], str)
                         or not 1 <= len(item["team"].strip()) <= 60))
+                    or ("group" in item and (not isinstance(item["group"], str)
+                        or not 1 <= len(item["group"].strip()) <= 60))
                     or item["calendar_id"] == calendar_id
                     or item["provider"] not in {"Svenskalag", "SportAdmin", "iCal"}):
                 raise ValueError
@@ -168,7 +171,7 @@ def load_config(path: Path) -> Config:
             rules.append(SourceRule(item["calendar_id"], item["child_id"],
                                     item["provider"], tuple(item["training_prefixes"]),
                                     tuple(item["match_prefixes"]), item.get("team_id"),
-                                    item.get("team")))
+                                    item.get("team"), item.get("group")))
         if len({(r.calendar_id, r.child_id) for r in rules}) != len(rules):
             raise ValueError
         direct = value.get("calendar_only_sources", [])

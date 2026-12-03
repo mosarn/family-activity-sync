@@ -187,6 +187,8 @@ def compile_family(path: Path) -> dict[str, dict]:
                 'child_id': member['child'], 'provider': {'svenskalag': 'Svenskalag',
                 'sportadmin': 'SportAdmin', 'ical': 'iCal'}[member['provider']],
                 'team': _text(member['team']), **prefixes}
+        if 'group' in member:
+            rule['group'] = _text(member['group'])
         if 'provider_team_id' in member:
             if not inspect or member['provider'] == 'ical': _fail('unverified provider team')
             rule['team_id'] = _text(member['provider_team_id'])

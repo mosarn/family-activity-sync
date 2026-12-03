@@ -2,11 +2,18 @@
 
 This file records public repository milestones. Unreleased plans and private pilot evidence appear in [features](docs/FEATURES.md) and [roadmap](docs/ROADMAP.md), not as shipped features.
 
-## Unreleased — team activity preview candidate
+## 2026-12-03 — configured group preview and Calendar token renewal
+
+- Match an explicitly configured whole multiword group phrase such as `LT9 Vit` to exactly one child and calendar source, in the unconfirmed team category.
+- Mark matched activities with unknown types as unsupported; do not infer TRAINING/MATCH or personal participation.
+- Refresh an invalid Google Calendar access token in memory when the existing refresh token is present, retaining exact scope checks and fail-closed HOLD.
+- A private read-only preview displayed two `LT9 Vit`, two `F2017` and three `P14` unconfirmed rows with complete configured reads and zero external writes. An earlier `F2017` time difference remains unexplained; no unknown-type group row or personal activity was observed live. New-family acceptance remains open.
+
+## 2026-12-03 — team-code activity preview (`de8885b`)
 
 - Show exact, child- and source-bound team-code matches in a separate read-only preview group without treating them as confirmed participation.
 - Keep ambiguous matches among uncertain candidates and outside the Calendar action plan.
-- Document that textual `LT9 Vit` is unsupported and that `P14` and `P2014` are distinct codes.
+- Document that `P14` and `P2014` are distinct codes. Textual `LT9 Vit` remained unsupported in this earlier commit.
 
 ## 2026-12-02 — Google onboarding (`1eeda07`)
 

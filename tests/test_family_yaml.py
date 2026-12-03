@@ -54,6 +54,17 @@ class FamilyYamlTests(unittest.TestCase):
         self.assertEqual(after['family.json']['sources'][0]['team'], 'U13')
         self.assertEqual(after['family.json']['sources'][0]['training_prefixes'], ['Practice '])
 
+    def test_group_passes_from_yaml_to_loaded_source_without_writer_authority(self):
+        data = copy.deepcopy(self.data)
+        data['memberships'][0]['group'] = 'LT9 Vit'
+        compiled = compile_family(self.file(data))
+        self.assertEqual(compiled['family.json']['sources'][0]['group'], 'LT9 Vit')
+        render_family(self.file(data), self.root / 'grouped')
+        installation, _, _, _, family = load_family_bundle(self.root / 'grouped')
+        self.assertEqual(family.sources[0].group, 'LT9 Vit')
+        self.assertEqual(installation.mode, 'read_only')
+        self.assertFalse(any(installation.writes.values()))
+
     def test_unknown_child_duplicate_source_and_secret_key_hold(self):
         for mutate in (
             lambda d: d['memberships'][0].update(child='other-child'),

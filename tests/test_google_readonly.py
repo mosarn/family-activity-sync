@@ -356,6 +356,104 @@ def test_calendar_only_loader_uses_exact_scope_and_never_builds_gmail(tmp_path):
     assert token.read_bytes() == before
 
 
+def test_invalid_loaded_access_with_refresh_token_refreshes_only_in_memory(tmp_path):
+    _, root = _config(tmp_path)
+    token = root / 'token.json'
+    token.write_text(json.dumps({'scopes': list(CALENDAR_ONLY_SCOPES)}))
+    token.chmod(0o600)
+    before = token.read_bytes()
+    called = []
+
+    class Credentials:
+        granted_scopes = CALENDAR_ONLY_SCOPES
+        expired = False  # Older google-auth drops an expired access token on load.
+        token_state = 'INVALID'
+        refresh_token = 'synthetic-refresh'
+        valid = False
+
+        @staticmethod
+        def from_authorized_user_file(path, scopes):
+            assert tuple(scopes) == CALENDAR_ONLY_SCOPES
+            return Credentials()
+
+        def refresh(self, request):
+            called.append('refresh')
+            self.valid = True
+
+    def builder(name, version, *, credentials, cache_discovery):
+        called.append(name)
+        assert name == 'calendar' and cache_discovery is False
+        return 'calendar-reader'
+
+    gmail, calendar = load_services(token, calendar_only=True,
+        credential_type=Credentials, request_type=object, builder=builder)
+    assert gmail is None and calendar == 'calendar-reader'
+    assert called == ['refresh', 'calendar']
+    assert token.read_bytes() == before
+
+
+@pytest.mark.parametrize('refresh_present,refresh_fails', [(False, False), (True, True)])
+def test_invalid_loaded_access_without_successful_refresh_holds(tmp_path,
+                                                                  refresh_present,
+                                                                  refresh_fails):
+    _, root = _config(tmp_path)
+    token = root / 'token.json'
+    token.write_text(json.dumps({'scopes': list(CALENDAR_ONLY_SCOPES)}))
+    token.chmod(0o600)
+    before = token.read_bytes()
+    called = []
+
+    class Credentials:
+        granted_scopes = CALENDAR_ONLY_SCOPES
+        expired = False
+        refresh_token = 'synthetic-refresh' if refresh_present else None
+        valid = False
+
+        @staticmethod
+        def from_authorized_user_file(path, scopes):
+            return Credentials()
+
+        def refresh(self, request):
+            called.append('refresh')
+            if refresh_fails:
+                raise RuntimeError('synthetic refresh failure')
+
+    with pytest.raises(Hold, match='^GOOGLE_READER_UNAVAILABLE$'):
+        load_services(token, calendar_only=True, credential_type=Credentials,
+            request_type=object, builder=lambda *args, **kwargs: called.append('build'))
+    assert called == (['refresh'] if refresh_present else [])
+    assert token.read_bytes() == before
+
+
+def test_refresh_scope_expansion_holds_before_calendar_client(tmp_path):
+    _, root = _config(tmp_path)
+    token = root / 'token.json'
+    token.write_text(json.dumps({'scopes': list(CALENDAR_ONLY_SCOPES)}))
+    token.chmod(0o600)
+    before = token.read_bytes()
+    built = []
+
+    class Credentials:
+        granted_scopes = CALENDAR_ONLY_SCOPES
+        expired = False
+        refresh_token = 'synthetic-refresh'
+        valid = False
+
+        @staticmethod
+        def from_authorized_user_file(path, scopes):
+            return Credentials()
+
+        def refresh(self, request):
+            self.valid = True
+            self.granted_scopes = (*CALENDAR_ONLY_SCOPES,
+                'https://www.googleapis.com/auth/calendar.events')
+
+    with pytest.raises(Hold, match='^GOOGLE_READER_UNAVAILABLE$'):
+        load_services(token, calendar_only=True, credential_type=Credentials,
+            request_type=object, builder=lambda *args, **kwargs: built.append(True))
+    assert not built and token.read_bytes() == before
+
+
 def test_calendar_only_loader_accepts_exact_two_read_scopes_without_gmail_client(tmp_path):
     _, root = _config(tmp_path)
     token = root / "token.json"
