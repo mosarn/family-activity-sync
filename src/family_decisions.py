@@ -322,7 +322,7 @@ class DecisionApp:
         start_response(f'{code.value} {code.phrase}', [
             ('Content-Type', ('text/html' if html else 'text/plain') + '; charset=utf-8'),
             ('Content-Length', str(len(data))), ('Cache-Control', 'no-store'),
-            ('Referrer-Policy', 'no-referrer'), ('X-Content-Type-Options', 'nosniff')])
+            ('Referrer-Policy', 'same-origin'), ('X-Content-Type-Options', 'nosniff')])
         return [data]
 
 

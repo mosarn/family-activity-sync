@@ -51,7 +51,7 @@ class DecisionsTest(unittest.TestCase):
                                              'team_activities': team,
                                              'uncertain_candidates': []})
 
-    def request(self, app, method='GET', form=None):
+    def request(self, app, method='GET', form=None, headers=None):
         payload = urlencode(form or {}).encode()
         answer = {}
         def start(status, headers):
@@ -59,8 +59,35 @@ class DecisionsTest(unittest.TestCase):
         body = b''.join(app({'REQUEST_METHOD': method, 'PATH_INFO': '/',
                              'HTTP_HOST': '127.0.0.1:8765',
                              'CONTENT_LENGTH': str(len(payload)),
-                             'wsgi.input': io.BytesIO(payload)}, start))
+                             'wsgi.input': io.BytesIO(payload), **(headers or {})}, start))
+        self.last_headers = answer['headers']
         return answer['status'], body.decode()
+
+    def test_referrer_policy_form_post_and_existing_guards(self):
+        app = DecisionApp(self.preview, self.state)
+        code, page = self.request(app)
+        self.assertEqual(code, '200 OK')
+        self.assertEqual(self.last_headers['Referrer-Policy'], 'same-origin')
+        self.assertNotIn('http://', page)
+        self.assertNotIn('https://', page)
+        hidden = dict(re.findall(r'name="(token|key|stamp)" value="([^"]+)"', page))
+        form = {**hidden, 'choice': 'Plan to attend'}
+        for origin in ('null', 'http://unrelated.example'):
+            code, _ = self.request(app, 'POST', form, {'HTTP_ORIGIN': origin})
+            self.assertEqual(code, '409 Conflict')
+            self.assertEqual(self.last_headers['Referrer-Policy'], 'same-origin')
+            self.assertFalse((self.state / 'family-decisions.json').exists())
+        code, _ = self.request(app, 'POST', {**form, 'token': 'bad-token'},
+                               {'HTTP_ORIGIN': 'http://127.0.0.1:8765'})
+        self.assertEqual(code, '409 Conflict')
+        self.assertFalse((self.state / 'family-decisions.json').exists())
+        for choice in ('Plan to attend', 'Not attending'):
+            code, saved = self.request(app, 'POST', {**hidden, 'choice': choice},
+                                       {'HTTP_ORIGIN': 'http://127.0.0.1:8765'})
+            self.assertEqual(code, '200 OK')
+            self.assertIn('Saved family decision: ' + choice, saved)
+            self.assertIn('Family decision: ' + choice, self.request(app)[1])
+        self.assertEqual(len(DecisionStore(self.state).load()), 1)
 
     def test_browser_save_change_restart_and_no_external_calls(self):
         app = DecisionApp(self.preview, self.state)
