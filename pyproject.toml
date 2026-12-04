@@ -12,6 +12,7 @@ dependencies = []
 [project.scripts]
 family-config = "family_yaml:main"
 family = "family_cli:main"
+family-decisions = "family_decisions:main"
 
 [project.optional-dependencies]
 family-config = ["PyYAML>=6.0,<7"]
@@ -55,5 +56,6 @@ py-modules = [
   "live_runtime",
   "family_yaml",
   "family_cli",
+  "family_decisions",
 ]
 package-dir = {"" = "src"}

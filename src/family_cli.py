@@ -164,6 +164,7 @@ def _team_activity_rows(family, candidates) -> tuple[list[dict], list]:
             continue
         team_rows.append({
             'source_calendar_id': source.calendar_id,
+            'source_event_id': source.event_id, 'source_uid': source.ical_uid,
             'child_id': matches[0].child_id,
             'team': matches[0].team, 'group': matches[0].group,
             'original_title': title,
@@ -184,6 +185,9 @@ def _details(family, captured: dict, *, team_view=False) -> dict:
     for source, action in zip(captured.get('sources', ()), captured.get('actions', ())):
         activities.append({
             'source_identity': source.identity, 'action': action.operation,
+            'source_event_id': getattr(source, 'event_id', None),
+            'source_uid': getattr(source, 'ical_uid', None) or getattr(source, 'uid', None),
+            'occurrence_id': getattr(source, 'occurrence_id', None),
             'reason': action.reason,
             'child_ids': list(getattr(source, 'child_ids', None) or (source.child_id,)),
             'source_calendar_id': getattr(source, 'calendar_id', None) or source.source_id,
