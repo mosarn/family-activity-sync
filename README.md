@@ -12,11 +12,13 @@ flowchart TB
   B --> E[Family Calendar]
 ```
 
-**The published release is a manual, read-only beta.** With a private family configuration, it reads selected Google calendars and HTTPS iCal/ICS feeds, checks the Family destination, and produces a local preview. Parents can see verified activities, proposed Calendar actions, and explicit HOLD reasons. The preview executes no proposed action, sends no email, and submits no provider response. Daily Digest, mobile RSVP, and Calendar writing are later public stages.
+**The published release is a manual, read-only beta.** With a private family configuration, it reads selected Google calendars and HTTPS iCal/ICS feeds, checks the Family destination, and produces a local preview. Parents can see verified activities, proposed Calendar actions, and explicit HOLD reasons. This local candidate also adds a seven-day Daily Digest HTML/text preview from a complete Family preview. No proposed action is executed, no email is sent, and no provider response is submitted. Daily Digest sending, mobile RSVP, and Calendar writing are later public stages.
 
 The [feature matrix](docs/FEATURES.md) distinguishes this beta from private pilot results, development, and plans. The private pilot has sent Daily Digests, processed mobile RSVP decisions, and made bounded Calendar changes with journals and independent readback; those results do not make the public write paths ready for use. See the [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [change history](CHANGELOG.md).
 
 ## Start
+
+For the new local Digest workflow after `family preview`, see [Daily Digest preview](docs/DAILY-DIGEST-PREVIEW.md).
 
 Python 3.12 and separately installed dependencies are required. From this package root:
 

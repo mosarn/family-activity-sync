@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 from pathlib import Path
+import socket
 import tempfile
 from unittest.mock import patch
 
@@ -12,6 +13,7 @@ import yaml
 
 from family_calendar import Activity, calendar_only_activity
 from family_cli import connect_google, preview, validate
+from family_digest_preview import build as build_digest, main as digest_main
 from family_rsvp import Hold
 from google_readonly import CALENDAR_ONLY_SCOPES
 from live_runtime import Services
@@ -188,6 +190,33 @@ def test_preview_uses_existing_family_job_and_summarizes_club_candidates():
         assert report.stat().st_mode & 0o777 == 0o700
         with pytest.raises(Hold, match='PREVIEW_ALREADY_EXISTS'):
             preview(source, report, services=_services(), now=NOW)
+
+
+def test_new_private_family_config_produces_local_digest_html_and_text():
+    with tempfile.TemporaryDirectory() as dirname:
+        source, private = setup(Path(dirname))
+        state = private / 'decisions'; state.mkdir(mode=0o700)
+        output = private / 'digest'; output.mkdir(mode=0o700)
+        with patch.object(socket.socket, 'connect', side_effect=AssertionError('network forbidden')), \
+             patch('live_runtime.verified_collection', side_effect=fake_collection), \
+             patch('live_runtime.GoogleFamilyTransport.list_events', return_value=[]):
+            result = preview(source, private / 'preview-1', services=_services(), now=NOW)
+            assert result['status'] == 'PASS' and result['external_writes'] == 0
+            with patch('family_digest_preview.datetime', wraps=datetime) as clock, \
+                 patch('sys.argv', ['family-digest-preview', '--preview', str(private / 'preview-1'),
+                                    '--state', str(state), '--output', str(output)]):
+                clock.now.return_value = NOW
+                digest_main()
+            view = build_digest(private / 'preview-1', state, NOW)
+        display = private / 'preview-1/display.json'
+        assert display.stat().st_mode & 0o777 == 0o600
+        assert json.loads(display.read_text())['timezone'] == 'Europe/Stockholm'
+        assert view['activities'] == 1 and len(view['days']) == 7
+        assert 'Synthetic practice' in (output / 'digest.html').read_text()
+        assert 'Official RSVP: not shown' in (output / 'digest.txt').read_text()
+        assert all((output / name).stat().st_mode & 0o777 == 0o600
+                   for name in ('digest.html', 'digest.txt'))
+        assert not (state / 'family-decisions.json').exists()
 
 
 def test_incomplete_source_and_target_report_hold_without_writes():

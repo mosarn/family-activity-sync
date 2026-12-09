@@ -24,12 +24,14 @@ config/examples/private-access.example.json
 config/examples/sportadmin.example.json
 config/examples/svenskalag.example.json
 docs/ARCHITECTURE.md
+docs/DAILY-DIGEST-PREVIEW.md
 docs/DEPENDENCIES.md
 docs/FEATURES.md
 docs/INSTALL-SV.md
 docs/RELEASE-MANIFEST.txt
 docs/RELEASE-STATUS.md
 docs/ROADMAP.md
+docs/family-decisions.md
 host-install/v1-readonly-003-README.md
 host-install/v1-readonly-003.py
 pyproject.toml
@@ -47,6 +49,8 @@ src/direct_ical.py
 src/family_calendar.py
 src/family_calendar_demo.py
 src/family_cli.py
+src/family_decisions.py
+src/family_digest_preview.py
 src/family_overview.py
 src/family_rsvp.py
 src/family_yaml.py
@@ -74,7 +78,9 @@ tests/test_family_034.py
 tests/test_family_035.py
 tests/test_family_calendar.py
 tests/test_family_cli.py
+tests/test_family_decisions.py
 tests/test_family_destination_pages.py
+tests/test_family_digest_preview.py
 tests/test_family_overview.py
 tests/test_family_yaml.py
 tests/test_google_readonly.py

@@ -1,5 +1,9 @@
 # V1 read_only beta
 
+## Local release candidate: Daily Digest read_only preview
+
+This unpublished candidate adds a packaged `family-digest-preview` command and a private `display.json` emitted by successful `family preview`. A user with their own private `family.yaml` can run the existing Family preview, optionally save internal Family Decisions, then create local HTML/text for the next seven dates. The new synthetic end-to-end CLI path passed with blocked network and zero external writes. It does not send mail, submit official RSVP, write Calendar events, or schedule itself. See [Daily Digest preview](DAILY-DIGEST-PREVIEW.md). Published `main` and its operational scope remain as described below until a separate release decision.
+
 Base: published read_only 1.1 commit `86ce6650021cbc8068e1b8124baf659ca85bea65`.
 Compared with read_only 1.1, this version adds private `family.yaml` compilation and the `family validate` / `family preview` commands. It reuses existing Google/iCal readers, Family planning, relevance filtering and read_only write barriers. Later Digest delivery experiments are excluded.
 

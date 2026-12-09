@@ -14,7 +14,7 @@ Install from source, configure a private family, validate it, and inspect a loca
 
 ## Then: Daily Digest
 
-- Package the seven-day HTML/text preview and HOLD/attention rules as a separate public candidate.
+- Accept the included seven-day local HTML/text preview and HOLD/attention rules for public release.
 - Add private sender/recipient configuration, durable day reservation, independent Gmail Sent readback, and no automatic retry on uncertain delivery.
 - Prove exact content and delivery for a bounded live pilot before describing sending as available.
 

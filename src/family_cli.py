@@ -284,6 +284,18 @@ def preview(yaml_path: Path, output: Path, *, secrets_dir: Path | None = None,
     # Detailed IDs and other uncertain rows stay in the private 0600 report.
     # HTML shows only selected rows, exact team matches and aggregate remainder.
     _json(output / 'private-review.json', details)
+    # Private display names for Family Decisions and the local Digest preview.
+    # Source IDs are used as labels; no account or calendar data enters Git.
+    display_sources = {source['id']: source['id']
+                       for source in documents['google-readonly.json']['calendars']}
+    display_sources.update({source['id']: source['id']
+                            for source in documents['family.json']['calendar_only_sources']})
+    display_sources[documents['family.json']['family_calendar_id']] = documents['family.json']['family_calendar_id']
+    _json(output / 'display.json', {
+        'timezone': installation['timezone'],
+        'children': {child['id']: child['name'] for child in installation['children']},
+        'calendars': display_sources,
+    })
     html_details = {'activities': details['activities'], 'unclassified': []}
     html_details['team_activities'] = details['team_activities']
     _new_file(output / 'overview.html', render_overview(summary, html_details,

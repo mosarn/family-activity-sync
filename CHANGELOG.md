@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased candidate — local read-only Daily Digest preview
+
+- Add the previously verified seven-day Family Digest HTML/text renderer and a packaged `family-digest-preview` command.
+- Let the existing `family preview` write private `display.json` from the family's read-only configuration, so Family Decisions and the Digest view can use its complete result directly.
+- Document private state/output directories, exact identity/HOLD behavior and the absence of email, official RSVP, Calendar writes and scheduling. This is a local release candidate, not a published GitHub milestone.
+
 This file records public repository milestones. Unreleased plans and private pilot evidence appear in [features](docs/FEATURES.md) and [roadmap](docs/ROADMAP.md), not as shipped features.
 
 ## 2026-12-03 — configured group preview and Calendar token renewal
