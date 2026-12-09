@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "enabled": false,
+  "family_calendar_id": "family@example.invalid",
+  "max_preview_age_hours": 26
+}

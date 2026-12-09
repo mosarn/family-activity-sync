@@ -18,6 +18,7 @@ Install from source, configure a private family, validate it, and inspect a loca
 - Accept the local, off-by-default sender candidate with private recipient configuration, durable day reservation, independent Gmail Sent readback and no automatic retry on uncertain delivery.
 - Connect separately verified official RSVP rows at the documented boundary without adding another Digest or OSA sender.
 - The local 004 candidate implements the shared OSA library chain; before live use, supply independent authenticated Gmail sender evidence, verify new-installation provider bindings and use only one scheduler. This is separate from GitHub publication and private A03 cutover.
+- The local 005 candidate implements a single-action Family Calendar library path from a complete preview. Next accept one new installation's writer grant, exact source/OSA completeness and journal continuity before live use; retain one writer schedule. CANCEL remains a separate HOLD.
 - Prove exact content and delivery for a bounded live pilot before describing sending as available.
 
 ## Then: personal invitations and mobile RSVP

@@ -1,5 +1,9 @@
 # V1 read_only beta
 
+## Local 005 source candidate: Family Calendar writer
+
+Unpublished, opt-in library integration on the 004 codebase. It binds a complete read-only Family preview to a fresh exact source and destination, then reuses existing Calendar CREATE/UPDATE/REUSE, journal, managed-copy ownership, reader readback and NO_RETRY. A verified official NO is distinct from Family Decisions; CANCEL HOLDs in this 005 path. Synthetic mock-Calendar integration passes. The public example is disabled, no writer grant/timer is installed, and private A03 remains unchanged. Live source/OSA completeness, actual Calendar permissions and private journal migration still require separate acceptance. [Guide](CALENDAR-WRITER.md).
+
 ## Local 004 source candidate: official RSVP integration
 
 Unpublished, opt-in library integration on the 003 codebase. One daily invocation can put separately verified Svenskalag/SportAdmin status in the shared Digest and send one owner-only OSA request for pending invitations. The existing 25-hour mobile form, single-answer journal, provider Save/readback and NO_RETRY are reused. The synthetic two-provider chain passes with all transports blocked or mocked. The public package still needs an installation-specific authenticated Gmail sender-evidence callback for live intake; no standalone OSA command, timer, production activation or live Gmail/provider test is claimed. [Integration guide](OFFICIAL-RSVP.md).

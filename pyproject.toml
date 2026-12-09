@@ -62,6 +62,7 @@ py-modules = [
   "family_digest_preview",
   "family_digest_delivery",
   "family_official_rsvp",
+  "family_calendar_writer",
   "rsvp_failure_alert",
 ]
 package-dir = {"" = "src"}

@@ -680,7 +680,7 @@ def plan(config: Config, sources: tuple[Activity | CalendarOnlyActivity, ...], c
             actions.append(Action("HOLD", source.identity, None, "SOURCE_UID_CONFLICT"))
             continue
         if isinstance(source, CalendarOnlyActivity):
-            actions.append(_plan_calendar_only(config, source, copies))
+            actions.append(_plan_calendar_only(config, source, copies, family_journal))
             continue
         if source.calendar_id == config.family_calendar_id or not any(
                 r.calendar_id == source.calendar_id and r.child_id == source.child_id
@@ -741,6 +741,13 @@ def plan(config: Config, sources: tuple[Activity | CalendarOnlyActivity, ...], c
         if copy["status"] == "cancelled":
             actions.append(Action("HOLD", source.identity, copy["id"], "COPY_CANCELLED_NO_RECREATE"))
             continue
+        if family_journal is not None:
+            receipt = family_journal.committed_create(source.identity)
+            if (receipt is None or receipt.get("event_id") != copy["id"]
+                    or receipt.get("readback") != "VERIFIED_COMMITTED"):
+                actions.append(Action("HOLD", source.identity, copy["id"],
+                                      "COPY_JOURNAL_UNVERIFIED"))
+                continue
         if no_bindings and source.identity in no_bindings:
             invitation = no_bindings[source.identity]
             record = rsvp_journal.read(invitation) if rsvp_journal else None
@@ -765,7 +772,7 @@ def plan(config: Config, sources: tuple[Activity | CalendarOnlyActivity, ...], c
 
 
 def _plan_calendar_only(config: Config, source: CalendarOnlyActivity,
-                        copies: tuple[dict, ...]) -> Action:
+                        copies: tuple[dict, ...], family_journal=None) -> Action:
     if (source.status not in {"confirmed", "cancelled"} or
             not any(row.source_id == source.source_id and
                set(source.child_ids) <= set(row.child_ids)
@@ -805,6 +812,12 @@ def _plan_calendar_only(config: Config, source: CalendarOnlyActivity,
         return Action("REUSE" if source.status == "cancelled" else "HOLD",
                       source.identity, copy["id"],
                       "ALREADY_CANCELLED" if source.status == "cancelled" else "COPY_CANCELLED_NO_RECREATE")
+    if family_journal is not None:
+        receipt = family_journal.committed_create(source.identity)
+        if (receipt is None or receipt.get("event_id") != copy["id"]
+                or receipt.get("readback") != "VERIFIED_COMMITTED"):
+            return Action("HOLD", source.identity, copy["id"],
+                          "COPY_JOURNAL_UNVERIFIED")
     if source.status == "cancelled":
         return Action("CANCEL", source.identity, copy["id"], "SOURCE_CANCELLED")
     if _projection_matches(copy, _projection(config, source)):
@@ -859,15 +872,41 @@ class FamilyJournal:
                    and v.get("phase") == "COMMITTED"]
         return matches[0] if len(matches) == 1 else None
 
-    def reserve(self, action: Action, fingerprint: str, event_id: str):
-        if any(v.get("phase") != "COMMITTED" for v in self.records(action.source_identity)):
+    def reserve(self, action: Action, fingerprint: str, event_id: str, *, aliases=()):
+        prior_records = self.records(action.source_identity)
+        if any(v.get("phase") != "COMMITTED" for v in prior_records):
             raise Hold("FAMILY_NO_RETRY")
+        if action.operation == "CREATE":
+            if prior_records:
+                raise Hold("FAMILY_CREATE_ALREADY_ATTEMPTED")
+            if (not aliases or any(type(alias) is not str or not alias for alias in aliases)
+                    or len(set(aliases)) != len(aliases)):
+                raise Hold("FAMILY_ALIASES_INVALID")
+            for prior_path in self.root.glob("*.json"):
+                if prior_path.is_symlink() or prior_path.stat().st_mode & 0o077:
+                    raise Hold("FAMILY_JOURNAL_UNVERIFIED")
+                try:
+                    prior = json.loads(prior_path.read_text())
+                except (OSError, ValueError):
+                    raise Hold("FAMILY_JOURNAL_UNVERIFIED") from None
+                if (type(prior) is not dict or prior.get("schema") != 1
+                        or prior.get("phase") not in {"PENDING", "COMMITTED"}
+                        or type(prior.get("source_identity")) is not str
+                        or type(prior.get("event_id")) is not str
+                        or type(prior.get("aliases", [])) is not list
+                        or any(type(alias) is not str for alias in
+                               prior.get("aliases", []))):
+                    raise Hold("FAMILY_JOURNAL_UNVERIFIED")
+                if (prior["source_identity"] == action.source_identity
+                        or prior["event_id"] == event_id
+                        or set(prior["aliases"]) & set(aliases)):
+                    raise Hold("FAMILY_CREATE_ALREADY_ATTEMPTED")
         path = self._path(action.source_identity, action.operation, fingerprint)
         if path.exists() or path.is_symlink():
             raise Hold("FAMILY_ACTION_ALREADY_ATTEMPTED")
         _write(path, {"schema": 1, "phase": "PENDING", "operation": action.operation,
                       "source_identity": action.source_identity, "event_id": event_id,
-                      "fingerprint": fingerprint})
+                      "fingerprint": fingerprint, "aliases": list(aliases)})
         return path
 
     def commit(self, path: Path, event_id: str):
@@ -1026,12 +1065,34 @@ def execute_one(config: Config, source: Activity | CalendarOnlyActivity, action:
         if action.event_id and (not isinstance(prior, dict) or prior.get("etag") is None
                                 or prior.get("calendar_id") != config.family_calendar_id):
             raise Hold("FAMILY_DESTINATION_CHANGED")
+        if action.event_id:
+            listed = [copy for copy in copies if copy["id"] == event_id]
+            if (len(listed) != 1 or any(prior.get(key) != value
+                                        for key, value in listed[0].items())):
+                raise Hold("FAMILY_DESTINATION_CHANGED")
+        if action.operation in {"UPDATE", "CANCEL"}:
+            receipt = journal.committed_create(source.identity)
+            if (receipt is None or receipt.get("event_id") != event_id
+                    or receipt.get("readback") != "VERIFIED_COMMITTED"
+                    or prior.get("id") != event_id or prior.get("status") != "confirmed"
+                    or not _matches(source, prior)):
+                raise Hold("FAMILY_OWNERSHIP_UNVERIFIED")
         if (action.operation == "CANCEL" and
                 not (_matches(source, prior) and prior.get("status") == "confirmed"
                      if isinstance(source, CalendarOnlyActivity)
                      else _projection_matches(prior, desired))):
             raise Hold("FAMILY_CANCEL_TARGET_CHANGED")
-        path = journal.reserve(action, fingerprint, event_id)
+        if isinstance(source, Activity):
+            aliases = ("source:" + source.identity, "uid:" + source.ical_uid,
+                       "occurrence:" + source.child_id + ":" + source.start.isoformat())
+        else:
+            aliases = ("source:" + source.identity,
+                       "uid:" + source.source_id + ":" + source.uid + ":" +
+                       (source.occurrence_id or ""),
+                       "occurrence:" + ",".join(source.child_ids) + ":" +
+                       source.start.isoformat())
+        path = journal.reserve(action, fingerprint, event_id,
+                               aliases=aliases if action.operation == "CREATE" else ())
         try:
             if action.operation == "CREATE":
                 transport.create_once(event_id, desired)

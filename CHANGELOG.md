@@ -1,5 +1,11 @@
 # Changelog
 
+## Local 005 candidate — Family Calendar writer
+
+- Connect an exact complete Family preview to one opted-in Calendar CREATE/UPDATE/REUSE using the existing planner, Google transport, durable journal and reader GET.
+- Check managed-copy ownership and committed CREATE receipt before UPDATE/REUSE; reserve CREATE aliases and occurrence identity to block duplicate attempts. Official OSA NO remains separate from Family Decisions. CANCEL holds in this path.
+- Add disabled private policy example and installation guide. No timer, OAuth grant, live write, production change or GitHub push.
+
 ## Local 004 candidate — official RSVP integration
 
 - Reuse public Svenskalag/SportAdmin intake, exact child/activity binding, owner mobile Yes/No/Later, one provider Save/readback and shared RSVP journal in one opt-in daily library chain.

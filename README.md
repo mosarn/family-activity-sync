@@ -16,6 +16,8 @@ flowchart TB
 
 The later local 004 source candidate also offers an **opt-in official RSVP library path** for Svenskalag and SportAdmin. It uses the same Digest sender, a single owner-only OSA request, the existing mobile form, provider readback and shared RSVP journal. Live Gmail sender authentication must be supplied by each installation; this candidate has no standalone OSA scheduler or live acceptance. See [official RSVP integration](docs/OFFICIAL-RSVP.md).
 
+The local 005 source candidate adds an opt-in, single-action [Family Calendar writer path](docs/CALENDAR-WRITER.md) from an exact, complete Family preview. CREATE, UPDATE and REUSE reuse the existing planner, journal, Google transport and readback. The public example is inactive; no live Calendar grant or scheduler is installed.
+
 The [feature matrix](docs/FEATURES.md) distinguishes this beta from private pilot results, development, and plans. The private pilot has sent Daily Digests, processed mobile RSVP decisions, and made bounded Calendar changes with journals and independent readback; those results do not make the public write paths ready for use. See the [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [change history](CHANGELOG.md).
 
 ## Start
