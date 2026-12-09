@@ -1,5 +1,9 @@
 # V1 read_only beta
 
+## Local 004 source candidate: official RSVP integration
+
+Unpublished, opt-in library integration on the 003 codebase. One daily invocation can put separately verified Svenskalag/SportAdmin status in the shared Digest and send one owner-only OSA request for pending invitations. The existing 25-hour mobile form, single-answer journal, provider Save/readback and NO_RETRY are reused. The synthetic two-provider chain passes with all transports blocked or mocked. The public package still needs an installation-specific authenticated Gmail sender-evidence callback for live intake; no standalone OSA command, timer, production activation or live Gmail/provider test is claimed. [Integration guide](OFFICIAL-RSVP.md).
+
 ## Local release candidate: opt-in Daily Digest delivery
 
 This unpublished candidate adds `family-digest-send` around the existing Family HTML/text renderer: private To/Cc routing, one durable day reservation, a separate Gmail Sent reader and NO_RETRY. It is disabled without private `enabled: true` and `--execute`; no timer is installed. A blocked-network synthetic chain covers the shared MIME, separate single OSA-owner policy, Sent match/mismatch and duplicate prevention. No live Gmail or new-family delivery acceptance has occurred. Official RSVP data remains outside this public candidate; see [delivery guide](DAILY-DIGEST-DELIVERY.md). The older status below documents the published base and prior read-only evidence.

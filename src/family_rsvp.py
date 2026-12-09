@@ -135,9 +135,13 @@ def record_decision(journal: Journal, invitation: Invitation, decision: str,
     if decision == "NO" and not comment.strip():
         raise Hold("DECLINE_REASON_REQUIRED")
     with journal.locked():
-        if journal.read(invitation) is not None:
+        prior = journal.read(invitation)
+        if prior is not None and (not isinstance(prior, dict)
+                or prior.get("phase") != "REQUEST_SENT"
+                or any(prior.get(key) != value for key, value in _binding(invitation).items())
+                or prior.get("sent_id") != sent_id):
             raise Hold("PRIOR_DECISION_BLOCKED")
-        journal.put(invitation, {**_binding(invitation), "phase": "AUTHORIZED_DECISION",
+        journal.put(invitation, {**(prior or {}), **_binding(invitation), "phase": "AUTHORIZED_DECISION",
             "sent_id": sent_id, "answer_id": answer_id, "decision": decision,
             "comment": comment, "history": [{"answer_id": answer_id, "decision": decision}],
             "digest_binding": digest_binding})

@@ -12,7 +12,9 @@ flowchart TB
   B --> E[Family Calendar]
 ```
 
-**GitHub `main` remains a manual, read-only beta.** This local, unpublished candidate keeps its complete Family preview and seven-day Digest renderer and adds an **off-by-default** Gmail delivery command. With a private, explicitly enabled configuration and `--execute`, it can send one shared HTML/text Digest and require independent Sent readback. Official RSVP data and separate requests are unavailable in this public path; provider responses and Calendar writes remain outside it. No schedule is installed.
+**GitHub `main` provides the manual, read-only Family beta and an off-by-default Gmail Digest delivery command.** With private, explicitly enabled configuration and `--execute`, that command can send one shared HTML/text Digest with independent Sent readback. It sends no separate OSA request. No schedule is installed.
+
+The later local 004 source candidate also offers an **opt-in official RSVP library path** for Svenskalag and SportAdmin. It uses the same Digest sender, a single owner-only OSA request, the existing mobile form, provider readback and shared RSVP journal. Live Gmail sender authentication must be supplied by each installation; this candidate has no standalone OSA scheduler or live acceptance. See [official RSVP integration](docs/OFFICIAL-RSVP.md).
 
 The [feature matrix](docs/FEATURES.md) distinguishes this beta from private pilot results, development, and plans. The private pilot has sent Daily Digests, processed mobile RSVP decisions, and made bounded Calendar changes with journals and independent readback; those results do not make the public write paths ready for use. See the [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [change history](CHANGELOG.md).
 

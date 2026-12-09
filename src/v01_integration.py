@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from digest_svenskalag import details_sha256, _adapter
 from direct_ical import read_source as read_direct_ical
-from family_rsvp import Hold, Invitation, _write
+from family_rsvp import Hold, Invitation, Journal, _binding, _write
 from family_calendar import (UnclassifiedSource, activity_from_event,
                              load_config as load_family, with_approved_texts)
 from gmail_sent import GmailSentVerifier, _header, _address
@@ -558,13 +558,22 @@ def send_digest_once(config: Installation, invitations: tuple[Invitation, ...],
                 'digest_id': 'D-' + digest, 'mime_sha256': digest, 'sender': config.sender,
                 'recipient': config.recipient, 'subject': str(message['Subject']),
                 'form_token_sha256': hashlib.sha256(token.encode()).hexdigest(), 'rows': rows}
-    # Exclusive publication: never overwrite an earlier attempt, including a crash marker.
-    fd = os.open(final, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, 'w') as stream:
-        json.dump(reserved, stream, sort_keys=True); stream.flush(); os.fsync(stream.fileno())
-    dirfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-    try: os.fsync(dirfd)
-    finally: os.close(dirfd)
+    # One shared per-invitation journal also blocks repeat requests across days.
+    requests = Journal(root)
+    with requests.locked():
+        if any(requests.read(inv) is not None for inv in invitations):
+            raise Hold('DIGEST_QUESTION_ALREADY_REQUESTED')
+        # Exclusive publication: never overwrite an earlier attempt, including a crash marker.
+        fd = os.open(final, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, 'w') as stream:
+            json.dump(reserved, stream, sort_keys=True); stream.flush(); os.fsync(stream.fileno())
+        dirfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        try: os.fsync(dirfd)
+        finally: os.close(dirfd)
+        # All markers are durable before the sole Gmail attempt.
+        for inv in invitations:
+            requests.put(inv, {**_binding(inv), 'phase': 'REQUEST_RESERVED',
+                               'request_manifest': final.name})
     try:
         _write(token_path, {'schema':1,'token':token})
         _write(invitation_path, {'schema':1,'rows':[{'provider':provider,
@@ -598,6 +607,14 @@ def send_digest_once(config: Installation, invitations: tuple[Invitation, ...],
                           form_base=config.form_base).verify(
             candidate, hashlib.sha256(candidate.read_bytes()).hexdigest(), token)
         _write(final, sent)
+        with requests.locked():
+            for inv in invitations:
+                marker = requests.read(inv)
+                if (not isinstance(marker, dict) or marker.get('phase') != 'REQUEST_RESERVED'
+                        or marker.get('request_manifest') != final.name):
+                    raise Hold('DIGEST_REQUEST_JOURNAL_CHANGED')
+                requests.put(inv, {**marker, 'phase': 'REQUEST_SENT',
+                                   'sent_id': receipt['id']})
         return final, hashlib.sha256(final.read_bytes()).hexdigest()
     except Exception:
         raise Hold('DIGEST_SEND_UNCERTAIN_NO_RETRY') from None

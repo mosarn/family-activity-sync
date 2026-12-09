@@ -15,6 +15,7 @@ import stat
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from email.utils import format_datetime, getaddresses, make_msgid
+from html import escape
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -90,7 +91,26 @@ def _readable_addresses(value: str | None) -> tuple[str, ...]:
     return addresses if addresses and all(addresses) and len(set(addresses)) == len(addresses) else ()
 
 
-def compose(view: dict, config: dict, now: datetime) -> EmailMessage:
+def _official_rows(rows) -> tuple[dict, ...]:
+    if type(rows) not in (tuple, list):
+        raise DeliveryHold('OFFICIAL_RSVP_INVALID')
+    seen = set()
+    result = []
+    for row in rows:
+        if (type(row) is not dict or set(row) != {'question_id', 'provider', 'child',
+                                                 'activity', 'starts_at', 'status'}
+                or row['provider'] not in ('Svenskalag', 'SportAdmin')
+                or row['status'] not in ('PENDING', 'YES', 'NO', 'DEADLINE_PASSED')
+                or any(type(row[key]) is not str or not row[key]
+                       for key in ('question_id', 'child', 'activity', 'starts_at'))
+                or row['question_id'] in seen):
+            raise DeliveryHold('OFFICIAL_RSVP_INVALID')
+        seen.add(row['question_id'])
+        result.append(row)
+    return tuple(result)
+
+
+def compose(view: dict, config: dict, now: datetime, *, official_statuses=()) -> EmailMessage:
     recipients = tuple(config['daily_digest']['recipients'])
     if not recipients or len(set(recipients)) != len(recipients):
         raise DeliveryHold('RECIPIENT_CONFIG_INVALID')
@@ -105,10 +125,29 @@ def compose(view: dict, config: dict, now: datetime) -> EmailMessage:
     message['Message-ID'] = make_msgid(domain=config['gmail']['sender'].split('@', 1)[1])
     note = ('\nSeparate official RSVP requests and reminders, if configured, go only to '
             'the designated RSVP owner. This Digest does not request another reply.\n')
-    text = render_text(view) + note
-    html = render_html(view).replace('</body>',
+    official = _official_rows(official_statuses)
+    text = render_text(view)
+    html = render_html(view)
+    if official:
+        text = text.replace('Private family planning only. Official RSVP: not shown.',
+                            'Family planning is separate from official RSVP below.', 1)
+        text = text.replace('Official RSVP: not shown', 'Official RSVP: see separate section below')
+        html = html.replace('<p>Private family planning only. Official RSVP: not shown.</p>',
+                            '<p>Family planning is separate from official RSVP below.</p>', 1)
+        html = html.replace('Official RSVP: not shown',
+                            'Official RSVP: see separate section below')
+        text += '\nOfficial RSVP — verified provider status\n'
+        text += ''.join(f"- {row['provider']} | {row['child']} | {row['activity']} | "
+                        f"{row['starts_at']} | {row['status']}\n" for row in official)
+        html_rows = ''.join('<li>' + ' | '.join(escape(row[key]) for key in
+                            ('provider', 'child', 'activity', 'starts_at', 'status')) + '</li>'
+                            for row in official)
+        html = html.replace('</body>', '<section><h2>Official RSVP — verified provider status</h2>'
+                            '<ul>' + html_rows + '</ul></section></body>', 1)
+    text += note
+    html = html.replace('</body>',
         '<p>Separate official RSVP requests and reminders, if configured, go only to '
-        'the designated RSVP owner. This Digest does not request another reply.</p></body>')
+        'the designated RSVP owner. This Digest does not request another reply.</p></body>', 1)
     message.set_content(text, charset='utf-8')
     message.add_alternative(html, subtype='html', charset='utf-8')
     return message
@@ -160,7 +199,8 @@ def _sent_readback(sent: dict, result: dict, record: dict) -> str:
 
 
 def send_once(gmail, sent_reader, *, config: dict, preview: Path, state: Path,
-              journal: Path, now: datetime, authorized: bool = False) -> dict:
+              journal: Path, now: datetime, authorized: bool = False,
+              official_statuses=()) -> dict:
     """One Gmail attempt per local day. Any uncertainty leaves a blocking manifest."""
     if authorized is not True or config.get('enabled') is not True:
         raise DeliveryHold('DIGEST_EXPLICIT_AUTHORIZATION_REQUIRED')
@@ -176,7 +216,8 @@ def send_once(gmail, sent_reader, *, config: dict, preview: Path, state: Path,
         view = build(Path(preview), Path(state), now)
     except (ReviewRequired, OSError, ValueError):
         raise DeliveryHold('DIGEST_PREVIEW_INVALID') from None
-    message = compose(view, config, now)
+    official = _official_rows(official_statuses)
+    message = compose(view, config, now, official_statuses=official)
     raw = message.as_bytes()
     day = now.astimezone(ZoneInfo(view['zone'])).date().isoformat()
     journal = _private_dir(Path(journal))
@@ -192,7 +233,8 @@ def send_once(gmail, sent_reader, *, config: dict, preview: Path, state: Path,
                   'day': day, 'sender': config['gmail']['sender'],
                   'recipients': config['daily_digest']['recipients'],
                   'rsvp_recipients': config['rsvp']['recipients'],
-                  'official_rsvp': 'UNAVAILABLE', 'subject': str(message['Subject']),
+                  'official_rsvp': list(official) if official else 'UNAVAILABLE',
+                  'subject': str(message['Subject']),
                   'submitted_rfc_message_id': str(message['Message-ID']),
                   'mime_sha256': hashlib.sha256(raw).hexdigest()}
         _publish(path, record, new=True)

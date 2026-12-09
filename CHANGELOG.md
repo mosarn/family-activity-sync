@@ -1,5 +1,11 @@
 # Changelog
 
+## Local 004 candidate — official RSVP integration
+
+- Reuse public Svenskalag/SportAdmin intake, exact child/activity binding, owner mobile Yes/No/Later, one provider Save/readback and shared RSVP journal in one opt-in daily library chain.
+- Add one per-invitation request marker across days, separate verified official status rows in the shared Digest, and optional at-most-once owner warning on mobile submission failure.
+- Keep private configuration and live Gmail sender proof at the installation boundary. No timer, credentials, production change or GitHub push.
+
 ## Unreleased candidate — opt-in shared Daily Digest delivery
 
 - Adapt private A03's one-day reservation, single Gmail call, independent Sent header readback and NO_RETRY behavior around the existing seven-day Family Digest renderer.

@@ -30,6 +30,7 @@ docs/DAILY-DIGEST-PREVIEW.md
 docs/DEPENDENCIES.md
 docs/FEATURES.md
 docs/INSTALL-SV.md
+docs/OFFICIAL-RSVP.md
 docs/RELEASE-MANIFEST.txt
 docs/RELEASE-STATUS.md
 docs/ROADMAP.md
@@ -54,6 +55,7 @@ src/family_cli.py
 src/family_decisions.py
 src/family_digest_delivery.py
 src/family_digest_preview.py
+src/family_official_rsvp.py
 src/family_overview.py
 src/family_rsvp.py
 src/family_yaml.py
@@ -64,6 +66,7 @@ src/mobile_digest.py
 src/private_access.py
 src/provider_browser.py
 src/rc_runtime.py
+src/rsvp_failure_alert.py
 src/sportadmin_adapter.py
 src/svenskalag_adapter.py
 src/v01_integration.py
@@ -85,6 +88,7 @@ tests/test_family_decisions.py
 tests/test_family_destination_pages.py
 tests/test_family_digest_delivery.py
 tests/test_family_digest_preview.py
+tests/test_family_official_rsvp.py
 tests/test_family_overview.py
 tests/test_family_yaml.py
 tests/test_google_readonly.py

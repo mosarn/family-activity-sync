@@ -52,15 +52,17 @@ _OUTCOME = {
 }
 
 
-def result_page(results: tuple[RowResult, ...]) -> str:
+def result_page(results: tuple[RowResult, ...], alert_status='NOT_NEEDED') -> str:
     esc = lambda value: html.escape(value, quote=True)
     cards = "".join(
         f"<section><strong>{esc(r.child_name)} · {esc(r.activity)}</strong>"
         f"<p>Choice: {esc(r.choice)}</p><p>{esc(_OUTCOME[r.outcome])}</p></section>"
         for r in results)
+    alert = ('<p>Some responses need direct provider review. Warning status: '
+             + esc(alert_status) + '.</p>' if alert_status != 'NOT_NEEDED' else '')
     return ("<!doctype html><html lang='en'><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            "<h1>Submission results</h1>" + cards + "</html>")
+            "<h1>Submission results</h1>" + cards + alert + "</html>")
 
 
 def _record_matches(record: dict, row: FormRow, manifest_sha256: str) -> bool:
@@ -85,7 +87,8 @@ class MobileDigestForm:
                  manifest_sha256: str, token: str,
                  invitations: tuple[Invitation, ...], provider_for: Callable,
                  clock: Callable[[], datetime], owner_login: str | None = None,
-                 sent_verifier=None, sportadmin_config: SportAdminConfig | None = None):
+                 sent_verifier=None, sportadmin_config: SportAdminConfig | None = None,
+                 failure_alert=None):
         self.config, self.journal = config, journal
         self.manifest_path = Path(manifest_path)
         self.manifest_sha256, self.token = manifest_sha256, token
@@ -93,6 +96,7 @@ class MobileDigestForm:
         self.owner_login = owner_login
         self.sent_verifier = sent_verifier
         self.sportadmin_config = sportadmin_config
+        self.failure_alert = failure_alert
 
     def _config_for(self, invitation: Invitation):
         valid = [config for config in (self.config, self.sportadmin_config)
@@ -163,7 +167,7 @@ class MobileDigestForm:
             status = "Current status needs review."
             try:
                 current = self.journal.read(inv)
-                if current is not None:
+                if current is not None and current.get("phase") != "REQUEST_SENT":
                     if (_record_matches(current, row, self.manifest_sha256)
                             and current.get("phase") == "COMMITTED" and
                             current.get("submission_diagnostic") == "VERIFIED_COMMITTED"):
@@ -240,7 +244,7 @@ class MobileDigestForm:
                 results.append(RowResult(ref, inv.child_name, inv.activity,
                                          decision, "HOLD_NO_RETRY"))
                 continue
-            if existing is not None:
+            if existing is not None and existing.get("phase") != "REQUEST_SENT":
                 same = (existing.get("decision") == decision and
                         existing.get("comment") == comment and
                         _record_matches(existing, row, self.manifest_sha256))
@@ -270,7 +274,16 @@ class MobileDigestForm:
                 except Exception:
                     outcome = "HOLD_NO_RETRY" if started else "HOLD_NO_SAVE"
             results.append(RowResult(ref, inv.child_name, inv.activity, decision, outcome))
-        return 200, tuple(results), result_page(tuple(results))
+        failures = [(row.child_name, row.activity, row.choice) for row in results
+                    if row.choice in ('YES', 'NO') and
+                    row.outcome in ('HOLD_NO_RETRY', 'HOLD_NO_SAVE')]
+        alert_status = 'NOT_NEEDED'
+        if failures and self.failure_alert is not None:
+            try:
+                alert_status = self.failure_alert(self.token, fields, failures)
+            except Exception:
+                alert_status = 'UNCERTAIN_NO_RETRY'
+        return 200, tuple(results), result_page(tuple(results), alert_status)
 
     def __call__(self, environ, start_response):
         """Optional private WSGI boundary; never starts a listener itself."""

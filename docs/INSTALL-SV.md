@@ -46,3 +46,5 @@ Engelska Family-texter är standard. `communication_language: sv` väljer svensk
 För den lokala read_only-Digest-vyn efter en lyckad Family-preview, följ [Daily Digest preview](DAILY-DIGEST-PREVIEW.md). Den skapar privata HTML/text-filer utan Gmail-sändning.
 
 **Endast lokal, opublicerad leveranskandidat:** [Daily Digest delivery](DAILY-DIGEST-DELIVERY.md) beskriver separat Gmail-konfiguration, opt-in `--execute`, en enda dagsreservation och hur användaren kan lägga kommandot i sin egen enda schemaläggare. Exempelkonfigurationen är inaktiv. Officiell OSA-data och separata OSA-mejl ingår ännu inte i den offentliga vägen. Ingen timer installeras av paketet.
+
+**Lokal 004-kandidat:** [Officiell OSA-integration](OFFICIAL-RSVP.md) beskriver biblioteksvägen som förenar befintlig Digest med Svenskalag, SportAdmin och mobilformuläret. Den är inaktiv som standard. Live-drift kräver installationsspecifik, oberoende avsändarverifiering för Gmail-intake och en enda egen schemalagd kedja; paketet installerar ingen OSA-timer.
