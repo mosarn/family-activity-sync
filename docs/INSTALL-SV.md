@@ -44,3 +44,5 @@ Lägg till `--secrets /privat/katalog` om lästoken ligger separat. Välj ett ny
 Engelska Family-texter är standard. `communication_language: sv` väljer svenska standardtexter. Originalnamn och platsnamn behålls. Ny familjs live-OAuth, fullständig faktisk källåtkomst och obevakad schedulerdrift är inte verifierade av syntetiska tester. Digest-utskick, OSA och Calendar-skrivning ingår inte i denna beta.
 
 För den lokala read_only-Digest-vyn efter en lyckad Family-preview, följ [Daily Digest preview](DAILY-DIGEST-PREVIEW.md). Den skapar privata HTML/text-filer utan Gmail-sändning.
+
+**Endast lokal, opublicerad leveranskandidat:** [Daily Digest delivery](DAILY-DIGEST-DELIVERY.md) beskriver separat Gmail-konfiguration, opt-in `--execute`, en enda dagsreservation och hur användaren kan lägga kommandot i sin egen enda schemaläggare. Exempelkonfigurationen är inaktiv. Officiell OSA-data och separata OSA-mejl ingår ännu inte i den offentliga vägen. Ingen timer installeras av paketet.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased candidate — opt-in shared Daily Digest delivery
+
+- Adapt private A03's one-day reservation, single Gmail call, independent Sent header readback and NO_RETRY behavior around the existing seven-day Family Digest renderer.
+- Add private `daily_digest.recipients` / `rsvp.recipients` config and an off-by-default `family-digest-send` command. One MIME has To/Cc; this candidate sends no separate OSA request and installs no scheduler.
+- Document private Gmail tokens, scheduling, official RSVP integration boundary and synthetic blocked-network evidence. No live Gmail or GitHub publication in this candidate.
+
 ## Unreleased candidate — local read-only Daily Digest preview
 
 - Add the previously verified seven-day Family Digest HTML/text renderer and a packaged `family-digest-preview` command.

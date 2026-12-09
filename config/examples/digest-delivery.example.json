@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "enabled": false,
+  "daily_digest": {
+    "recipients": ["parent-one@example.invalid", "parent-two@example.invalid"],
+    "max_preview_age_hours": 26
+  },
+  "rsvp": {
+    "recipients": ["parent-one@example.invalid"]
+  },
+  "gmail": {
+    "sender": "sender@example.invalid",
+    "send_token": "/absolute/private/path/gmail-send-token.json",
+    "sent_reader_token": "/absolute/private/path/gmail-readonly-token.json"
+  }
+}

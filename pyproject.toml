@@ -14,6 +14,7 @@ family-config = "family_yaml:main"
 family = "family_cli:main"
 family-decisions = "family_decisions:main"
 family-digest-preview = "family_digest_preview:main"
+family-digest-send = "family_digest_delivery:main"
 
 [project.optional-dependencies]
 family-config = ["PyYAML>=6.0,<7"]
@@ -59,5 +60,6 @@ py-modules = [
   "family_cli",
   "family_decisions",
   "family_digest_preview",
+  "family_digest_delivery",
 ]
 package-dir = {"" = "src"}

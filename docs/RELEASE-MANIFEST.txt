@@ -16,6 +16,7 @@ compose.private-demo.yaml
 compose.rc.yaml
 compose.yaml
 config/examples/demo.example.json
+config/examples/digest-delivery.example.json
 config/examples/family.example.json
 config/examples/family.example.yaml
 config/examples/google-readonly.example.json
@@ -24,6 +25,7 @@ config/examples/private-access.example.json
 config/examples/sportadmin.example.json
 config/examples/svenskalag.example.json
 docs/ARCHITECTURE.md
+docs/DAILY-DIGEST-DELIVERY.md
 docs/DAILY-DIGEST-PREVIEW.md
 docs/DEPENDENCIES.md
 docs/FEATURES.md
@@ -50,6 +52,7 @@ src/family_calendar.py
 src/family_calendar_demo.py
 src/family_cli.py
 src/family_decisions.py
+src/family_digest_delivery.py
 src/family_digest_preview.py
 src/family_overview.py
 src/family_rsvp.py
@@ -80,6 +83,7 @@ tests/test_family_calendar.py
 tests/test_family_cli.py
 tests/test_family_decisions.py
 tests/test_family_destination_pages.py
+tests/test_family_digest_delivery.py
 tests/test_family_digest_preview.py
 tests/test_family_overview.py
 tests/test_family_yaml.py

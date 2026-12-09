@@ -1,5 +1,9 @@
 # V1 read_only beta
 
+## Local release candidate: opt-in Daily Digest delivery
+
+This unpublished candidate adds `family-digest-send` around the existing Family HTML/text renderer: private To/Cc routing, one durable day reservation, a separate Gmail Sent reader and NO_RETRY. It is disabled without private `enabled: true` and `--execute`; no timer is installed. A blocked-network synthetic chain covers the shared MIME, separate single OSA-owner policy, Sent match/mismatch and duplicate prevention. No live Gmail or new-family delivery acceptance has occurred. Official RSVP data remains outside this public candidate; see [delivery guide](DAILY-DIGEST-DELIVERY.md). The older status below documents the published base and prior read-only evidence.
+
 ## Local release candidate: Daily Digest read_only preview
 
 This unpublished candidate adds a packaged `family-digest-preview` command and a private `display.json` emitted by successful `family preview`. A user with their own private `family.yaml` can run the existing Family preview, optionally save internal Family Decisions, then create local HTML/text for the next seven dates. The new synthetic end-to-end CLI path passed with blocked network and zero external writes. It does not send mail, submit official RSVP, write Calendar events, or schedule itself. See [Daily Digest preview](DAILY-DIGEST-PREVIEW.md). Published `main` and its operational scope remain as described below until a separate release decision.
